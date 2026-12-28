@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Courier — Store</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    html, body { background-color: #ffffff; }
+    #leftDrawer {
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+    }
+    #leftDrawer.open {
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body class="bg-white text-neutral-900 font-sans antialiased min-h-screen overflow-x-hidden flex flex-col">
+
+  <div id="drawerBackdrop" onclick="toggleLeftDrawer(false)" class="fixed inset-0 bg-black/30 z-40 hidden"></div>
+
+  <!-- Left 3-Dot Drawer -->
+  <aside id="leftDrawer" aria-label="Menu" class="fixed top-0 left-0 bottom-0 w-56 bg-white border-r border-neutral-200 z-50 p-4 flex flex-col justify-between">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-200 pb-3">
+        <span class="text-sm font-bold">Menu</span>
+        <button type="button" onclick="toggleLeftDrawer(false)" aria-label="Close menu" class="w-7 h-7 rounded border border-neutral-300 flex items-center justify-center text-xs hover:bg-neutral-100 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1">
+        <a href="/dashboard" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium hover:bg-neutral-100">
+          <i class="fa-solid fa-table-columns text-xs text-neutral-700"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium hover:bg-neutral-100">
+          <i class="fa-solid fa-box text-xs text-neutral-700"></i>
+          <span>Products</span>
+        </a>
+        <a href="/admin/courier" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium bg-neutral-100">
+          <i class="fa-solid fa-truck-fast text-xs text-neutral-900"></i>
+          <span>Courier</span>
+        </a>
+        <a href="/admin/home-sec" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium hover:bg-neutral-100">
+          <i class="fa-solid fa-sliders text-xs text-neutral-700"></i>
+          <span>Homepage Control</span>
+        </a>
+        <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium hover:bg-neutral-100">
+          <i class="fa-solid fa-store text-xs text-neutral-700"></i>
+          <span>View Store</span>
+        </a>
+      </nav>
+    </div>
+
+    <form action="/admin/logout" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="w-full py-2 px-3 rounded text-xs font-medium bg-neutral-900 text-white hover:bg-neutral-800 cursor-pointer">
+        Logout
+      </button>
+    </form>
+  </aside>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-neutral-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <button type="button" onclick="toggleLeftDrawer(true)" aria-label="Open menu" class="w-8 h-8 rounded border border-neutral-300 bg-white hover:bg-neutral-100 flex items-center justify-center text-sm shrink-0 cursor-pointer">
+          <i class="fa-solid fa-ellipsis-vertical"></i>
+        </button>
+        <h1 class="text-sm sm:text-base font-bold truncate">Courier</h1>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-emerald-100 text-emerald-800">
+          Live
+        </span>
+        <button id="refreshBtn" type="button" onclick="refreshCourierPage()" aria-label="Refresh" class="px-2.5 py-1.5 text-xs font-medium border border-neutral-300 bg-white text-neutral-900 rounded hover:bg-neutral-100 cursor-pointer inline-flex items-center gap-1.5">
+          <i id="refreshIcon" class="fa-solid fa-rotate-right text-[11px]"></i>
+          <span class="hidden sm:inline">Refresh</span>
+        </button>
+        <a href="/dashboard" class="px-2.5 py-1.5 text-xs font-medium bg-neutral-900 text-white rounded hover:bg-neutral-800">
+          Orders
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-3 py-2 rounded border text-xs {{ 'bg-red-50 border-red-200 text-red-800' if category == 'error' else 'bg-emerald-50 border-emerald-200 text-emerald-900' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Settings Card -->
+    <section class="border border-neutral-200 rounded-xl p-3.5 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold">Connection</h2>
+          <p class="text-[11px] text-neutral-500">Saved keys show as dots. Type a new key to replace.</p>
+        </div>
+        <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full {{ 'bg-emerald-100 text-emerald-800' if (enabled and has_keys) else 'bg-neutral-100 text-neutral-600' }}">
+          {{ 'Live Ready' if (enabled and has_keys) else 'Off' }}
+        </span>
+      </div>
+
+      <form id="courierSettingsForm" action="/admin/courier/settings" method="POST" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <select name="courier_provider" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg bg-white">
+            <option value="steadfast" selected>Steadfast</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 text-xs font-medium cursor-pointer px-1">
+            <input type="checkbox" name="courier_enabled" value="1" {{ 'checked' if enabled else '' }} class="accent-neutral-900 w-4 h-4">
+            <span>Auto-book &amp; auto-status enabled</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-neutral-600 mb-1">API Key</label>
+            <input
+              id="apiKeyInput"
+              type="password"
+              name="courier_api_key"
+              autocomplete="off"
+              value="{{ '••••••••••••' if masked_api else '' }}"
+              data-masked="{{ '1' if masked_api else '0' }}"
+              placeholder="Enter API Key"
+              class="w-full px-3 py-2 text-xs font-mono border border-neutral-300 rounded-lg tracking-widest"
+            >
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-neutral-600 mb-1">Secret Key</label>
+            <input
+              id="secretKeyInput"
+              type="password"
+              name="courier_secret_key"
+              autocomplete="off"
+              value="{{ '••••••••••••' if masked_secret else '' }}"
+              data-masked="{{ '1' if masked_secret else '0' }}"
+              placeholder="Enter Secret Key"
+              class="w-full px-3 py-2 text-xs font-mono border border-neutral-300 rounded-lg tracking-widest"
+            >
+          </div>
+        </div>
+
+        <button type="submit" class="w-full sm:w-auto px-4 py-2 text-xs font-semibold bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 cursor-pointer">
+          Save
+        </button>
+      </form>
+    </section>
+
+    <!-- Booking Logs -->
+    <section class="border border-neutral-200 rounded-xl overflow-hidden">
+      <div class="px-3.5 sm:px-4 py-3 border-b border-neutral-200 flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-bold">Booking Activity</h2>
+          <span id="autoSyncState" class="px-2 py-0.5 text-[10px] font-mono rounded-full bg-neutral-100 text-neutral-700">Auto-status: idle</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer">
+            <input id="autoPollToggle" type="checkbox" checked class="accent-neutral-900 w-3.5 h-3.5">
+            <span>Auto</span>
+          </label>
+          <input id="logSearch" type="search" placeholder="Filter #, phone, TRK..." class="px-2.5 py-1 text-xs border border-neutral-300 rounded-lg w-36 sm:w-52">
+        </div>
+      </div>
+
+      <!-- Mobile Cards -->
+      <div class="sm:hidden divide-y divide-neutral-200">
+        {% for o in logs %}
+        {% set is_booked = (o.consignment_id or '') | trim != '' %}
+        {% set st_val = (o.courier_status or ('booked' if is_booked else 'failed')) | lower %}
+        <div
+          class="log-row p-3 space-y-2 text-xs"
+          data-order-id="{{ o.id }}"
+          data-booked="{{ '1' if is_booked else '0' }}"
+          data-status="{{ st_val }}"
+          data-q="{{ (o.id ~ ' ' ~ o.customer.name ~ ' ' ~ o.customer.phone ~ ' ' ~ (o.tracking_code or '') ~ ' ' ~ (o.courier_error or '')) | lower }}"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-bold">#{{ o.id }} · {{ o.customer.name }}</span>
+            <span class="status-pill px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase {{ 'bg-emerald-100 text-emerald-800' if is_booked else 'bg-red-100 text-red-700' }}">
+              {{ st_val }}
+            </span>
+          </div>
+          <div class="font-mono text-[11px] text-neutral-500">{{ o.customer.phone }}</div>
+          {% if is_booked %}
+            <div class="font-mono text-[11px] text-emerald-800 break-all">TRK: {{ o.tracking_code }}</div>
+            <div class="text-[11px] text-neutral-500">Status updates automatically.</div>
+          {% else %}
+            <div class="text-[11px] text-red-700 break-words">No entry: {{ o.courier_error or 'Not booked' }}</div>
+            <form action="/admin/orders/{{ o.id }}/courier/book" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="w-full py-1.5 text-[11px] font-semibold bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 cursor-pointer">Retry</button>
+            </form>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="p-5 text-center text-xs text-neutral-400">No activity yet.</div>
+        {% endfor %}
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-600">
+            <tr>
+              <th class="p-3">Order</th>
+              <th class="p-3">Customer</th>
+              <th class="p-3">Tracking / Error</th>
+              <th class="p-3">State</th>
+              <th class="p-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-neutral-100">
+            {% for o in logs %}
+            {% set is_booked = (o.consignment_id or '') | trim != '' %}
+            {% set st_val = (o.courier_status or ('booked' if is_booked else 'failed')) | lower %}
+            <tr
+              class="log-row"
+              data-order-id="{{ o.id }}"
+              data-booked="{{ '1' if is_booked else '0' }}"
+              data-status="{{ st_val }}"
+              data-q="{{ (o.id ~ ' ' ~ o.customer.name ~ ' ' ~ o.customer.phone ~ ' ' ~ (o.tracking_code or '') ~ ' ' ~ (o.courier_error or '')) | lower }}"
+            >
+              <td class="p-3 font-mono font-bold whitespace-nowrap">#{{ o.id }}</td>
+              <td class="p-3">
+                <div class="font-semibold">{{ o.customer.name }}</div>
+                <div class="font-mono text-[11px] text-neutral-500">{{ o.customer.phone }}</div>
+              </td>
+              <td class="p-3">
+                {% if is_booked %}
+                  <span class="font-mono font-semibold text-emerald-700">{{ o.tracking_code }}</span>
+                {% else %}
+                  <span class="text-red-700">No entry: {{ o.courier_error or 'Not booked' }}</span>
+                {% endif %}
+              </td>
+              <td class="p-3 whitespace-nowrap">
+                <span class="status-pill px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase {{ 'bg-emerald-100 text-emerald-800' if is_booked else 'bg-red-100 text-red-700' }}">
+                  {{ st_val }}
+                </span>
+              </td>
+              <td class="p-3 text-right whitespace-nowrap">
+                {% if is_booked %}
+                  <span class="text-[11px] font-mono text-neutral-400">Auto</span>
+                {% else %}
+                  <form action="/admin/orders/{{ o.id }}/courier/book" method="POST" class="inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="px-3 py-1 text-[11px] font-semibold bg-neutral-900 text-white rounded hover:bg-neutral-800 cursor-pointer">Retry</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="p-5 text-center text-neutral-400">No activity yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function toggleLeftDrawer(open) {
+      const drawer = document.getElementById('leftDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('hidden', !open);
+    }
+
+    function refreshCourierPage() {
+      const icon = document.getElementById('refreshIcon');
+      const btn = document.getElementById('refreshBtn');
+      if (icon) icon.classList.add('fa-spin');
+      if (btn) btn.disabled = true;
+      window.location.reload();
+    }
+
+    document.getElementById('logSearch')?.addEventListener('input', (e) => {
+      const q = (e.target.value || '').trim().toLowerCase();
+      document.querySelectorAll('.log-row').forEach((el) => {
+        el.classList.toggle('hidden', Boolean(q) && !(el.dataset.q || '').includes(q));
+      });
+    });
+
+    (() => {
+      const form = document.getElementById('courierSettingsForm');
+      if (!form) return;
+      const keyFields = ['apiKeyInput', 'secretKeyInput'].map((id) => document.getElementById(id)).filter(Boolean);
+
+      keyFields.forEach((input) => {
+        input.addEventListener('focus', () => {
+          if (input.dataset.masked === '1' && /^•+$/.test(input.value)) {
+            input.value = '';
+          }
+        });
+        input.addEventListener('blur', () => {
+          if (input.dataset.masked === '1' && input.value.trim() === '') {
+            input.value = '••••••••••••';
+          }
+        });
+      });
+
+      form.addEventListener('submit', () => {
+        keyFields.forEach((input) => {
+          if (input.dataset.masked === '1' && /^•+$/.test(input.value.trim())) {
+            input.value = '';
+          }
+        });
+      });
+    })();
+
+    (() => {
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const toggle = document.getElementById('autoPollToggle');
+      const stateEl = document.getElementById('autoSyncState');
+      const rows = Array.from(document.querySelectorAll('.log-row'));
+      const activeIds = Array.from(new Set(
+        rows
+          .filter((el) => el.dataset.booked === '1' && !['delivered', 'cancelled', 'returned'].includes(el.dataset.status || ''))
+          .map((el) => el.dataset.orderId)
+          .filter(Boolean)
+      ));
+
+      if (!activeIds.length) {
+        if (stateEl) stateEl.textContent = 'Auto-status: settled';
+        return;
+      }
+
+      let cursor = 0;
+      let busy = false;
+
+      async function pollNext() {
+        if (!toggle?.checked || busy || document.hidden) return;
+        const orderId = activeIds[cursor % activeIds.length];
+        cursor += 1;
+        busy = true;
+        if (stateEl) stateEl.textContent = `Checking #${orderId}...`;
+
+        try {
+          const body = new URLSearchParams();
+          if (csrf) body.set('csrf_token', csrf);
+          const res = await fetch(`/admin/orders/${orderId}/courier/sync`, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body,
+            redirect: 'follow',
+          });
+          if (res.ok) {
+            if (stateEl) stateEl.textContent = 'Auto-status: synced';
+            window.location.reload();
+          } else if (stateEl) {
+            stateEl.textContent = 'Auto-status: paused';
+          }
+        } catch (_) {
+          if (stateEl) stateEl.textContent = 'Auto-status: offline';
+        } finally {
+          busy = false;
+        }
+      }
+
+      setInterval(pollNext, 12000);
+    })();
+  </script>
+</body>
+</html>
