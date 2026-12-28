@@ -136,6 +136,52 @@
       </form>
     </section>
 
+    <!-- Top Announcement Ticker (Right-to-Left) -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Top Ticker / Marquee</h2>
+          <p class="text-xs text-neutral-500">Controls the right-to-left announcement strip at the top of <code>index.html</code>.</p>
+        </div>
+        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border {{ 'bg-emerald-50 border-emerald-200 text-emerald-800' if marquee_enabled == '1' else 'bg-neutral-100 border-neutral-200 text-neutral-600' }}">
+          {{ 'Active' if marquee_enabled == '1' else 'Hidden' }}
+        </span>
+      </div>
+
+      <div class="rounded-lg border border-neutral-200 bg-neutral-900 text-white px-3 py-2 overflow-hidden">
+        <div id="marqueePreviewTrack" class="whitespace-nowrap text-xs font-medium tracking-wide">
+          {{ marquee_text or 'Free delivery on orders above ৳1,500 · Cash on Delivery available' }}
+        </div>
+      </div>
+
+      <form action="/admin/settings/marquee" method="POST" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-neutral-900 cursor-pointer">
+          <input
+            type="checkbox"
+            name="marquee_enabled"
+            value="1"
+            {% if marquee_enabled == '1' %}checked{% endif %}
+            class="rounded border-neutral-300 accent-neutral-900"
+          >
+          <span>Show right-to-left ticker on homepage</span>
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="marqueeTextInput"
+            type="text"
+            name="marquee_text"
+            value="{{ marquee_text or '' }}"
+            placeholder="e.g. Eid Offer: Flat 10% off · Fast Steadfast Delivery"
+            class="flex-1 text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white"
+          >
+          <button type="submit" class="px-4 py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition shrink-0 cursor-pointer">
+            Save Ticker
+          </button>
+        </div>
+      </form>
+    </section>
+
     <!-- Round Category Icons (Only categories with in-stock active products) -->
     {% set ns_cat = namespace(visible=[]) %}
     {% for cat in categories or [] %}
@@ -447,6 +493,13 @@
       dpPreview.src = dpObjectUrl;
       dpPreview.classList.remove('hidden');
       dpEmpty?.classList.add('hidden');
+    });
+
+    const marqueeInput = document.getElementById('marqueeTextInput');
+    const marqueePreview = document.getElementById('marqueePreviewTrack');
+    marqueeInput?.addEventListener('input', () => {
+      if (!marqueePreview) return;
+      marqueePreview.textContent = marqueeInput.value.trim() || 'Free delivery on orders above ৳1,500 · Cash on Delivery available';
     });
   </script>
 </body>
