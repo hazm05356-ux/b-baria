@@ -55,6 +55,7 @@ POLICY_SETTING_KEYS = ("custom_policies",)
 
 STORE_SETTING_KEYS = (
     "brand_logo_enabled",
+    "marquee_enabled",
     "marquee_text",
     "hero_banner_url",
     "store_name",
@@ -127,6 +128,8 @@ def _load_store_settings() -> dict[str, str]:
         data[r["key"]] = r["value"] or ""
     if not data["brand_logo_enabled"]:
         data["brand_logo_enabled"] = "1"
+    if not data["marquee_enabled"]:
+        data["marquee_enabled"] = "0"
     return data
 
 
@@ -295,6 +298,7 @@ def admin():
         products=[row_to_product(r) for r in prod_rows],
         orders=[row_to_order(r) for r in order_rows],
         categories=get_categories_with_images(),
+        marquee_enabled=settings_map["marquee_enabled"],
         marquee_text=settings_map["marquee_text"],
         hero_banner_url=settings_map["hero_banner_url"],
         policies=_load_custom_policies(),
@@ -339,6 +343,7 @@ def home_sec():
         categories=get_categories_with_images(),
         brand_logo_url=get_brand_logo(),
         brand_logo_enabled=settings_map["brand_logo_enabled"],
+        marquee_enabled=settings_map["marquee_enabled"],
         marquee_text=settings_map["marquee_text"],
         hero_banner_url=settings_map["hero_banner_url"],
         store_name=settings_map["store_name"],
@@ -394,6 +399,32 @@ def admin_update_category_image():
 
     set_category_image(category_name, uploaded_url)
     flash(f"Updated image for {category_name}.", "success")
+    return redirect(url_for("admin.home_sec"))
+
+
+@admin_bp.route("/admin/settings/marquee", methods=["POST"])
+@admin_required
+def admin_update_marquee():
+    enabled = "1" if request.form.get("marquee_enabled") == "1" else "0"
+    text = (request.form.get("marquee_text") or "").strip()
+
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO settings (key, value) VALUES ('marquee_enabled', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (enabled,),
+        )
+        conn.execute(
+            """
+            INSERT INTO settings (key, value) VALUES ('marquee_text', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (text,),
+        )
+
+    flash("Top ticker updated.", "success")
     return redirect(url_for("admin.home_sec"))
 
 
