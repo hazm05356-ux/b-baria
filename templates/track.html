@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% if lang == 'bn' %}অর্ডার ট্র্যাক করুন{% else %}Track &amp; My Orders{% endif %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    html, body { background-color: #ffffff; }
+
+    .white-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: #ffffff;
+      border-top: 1px solid #e5e5e5;
+      transform: translateY(0);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .white-dock.is-hidden-scroll {
+      transform: translateY(100%);
+      pointer-events: none;
+    }
+    .dock-item {
+      color: #525252;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+    .dock-item.is-active {
+      color: #0d0d0d;
+      background: #f3f4f6;
+      box-shadow: inset 0 2px 6px rgba(13, 13, 13, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <header class="bg-[#ffffff] border-b border-neutral-200 sticky top-0 z-50">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <a href="/" class="text-xs sm:text-sm font-medium text-neutral-700 hover:text-neutral-900">
+        {% if lang == 'bn' %}← স্টোরে ফিরুন{% else %}← Back to Store{% endif %}
+      </a>
+      <span class="text-xs sm:text-sm font-bold text-neutral-900">
+        {% if lang == 'bn' %}অর্ডার ট্র্যাকিং{% else %}Order Tracking{% endif %}
+      </span>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-6 sm:py-8 pb-24 space-y-6">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Search Form: Order ID + Phone (Professional & Secure) -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="space-y-1">
+        <h1 class="text-base sm:text-lg font-bold text-neutral-900">
+          {% if lang == 'bn' %}আপনার অর্ডার খুঁজুন{% else %}Track Your Order{% endif %}
+        </h1>
+        <p class="text-xs text-neutral-500">
+          {% if lang == 'bn' %}
+            নিরাপত্তার জন্য অর্ডার নম্বর এবং মোবাইল নম্বর—দুটোই দিয়ে সার্চ করুন।
+          {% else %}
+            For privacy, enter your Order ID and the phone number used during checkout.
+          {% endif %}
+        </p>
+      </div>
+
+      {% if error %}
+        <div class="px-3 py-2 text-xs rounded-lg border border-red-200 bg-red-50 text-red-700">
+          {{ error }}
+        </div>
+      {% endif %}
+
+      <form action="/track" method="POST" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="order_id" class="block text-[11px] font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}অর্ডার নম্বর (যেমন: 1024){% else %}Order ID (e.g. 1024){% endif %}
+            </label>
+            <input
+              id="order_id"
+              type="text"
+              name="order_id"
+              value="{{ order_id_input or '' }}"
+              placeholder="#1024"
+              class="w-full px-3 py-2.5 text-xs sm:text-sm border border-neutral-300 rounded-xl focus:outline-none focus:border-neutral-900 font-mono"
+            >
+          </div>
+          <div>
+            <label for="customer_phone" class="block text-[11px] font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}মোবাইল নম্বর{% else %}Phone Number{% endif %}
+            </label>
+            <input
+              id="customer_phone"
+              type="tel"
+              name="customer_phone"
+              value="{{ phone_input or '' }}"
+              required
+              placeholder="01XXXXXXXXX"
+              class="w-full px-3 py-2.5 text-xs sm:text-sm border border-neutral-300 rounded-xl focus:outline-none focus:border-neutral-900 font-mono"
+            >
+          </div>
+        </div>
+        <button
+          type="submit"
+          class="w-full sm:w-auto py-2.5 px-6 bg-neutral-900 text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-neutral-800 transition cursor-pointer"
+        >
+          <i class="fa-solid fa-magnifying-glass mr-1.5 text-[11px]"></i>
+          {% if lang == 'bn' %}অর্ডার দেখুন{% else %}Track Order{% endif %}
+        </button>
+      </form>
+    </section>
+
+    <!-- Orders List -->
+    {% if orders %}
+      <section class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-bold text-neutral-900">
+            {% if lang == 'bn' %}পাওয়া গেছে ({{ orders|length }}টি অর্ডার){% else %}Your Orders ({{ orders|length }}){% endif %}
+          </h2>
+        </div>
+
+        {% for order in orders %}
+          {% set st = (order["status"] or "pending") | lower %}
+          {% set step_idx = 0 %}
+          {% if st in ["confirmed", "processing"] %}{% set step_idx = 1 %}
+          {% elif st in ["shipped", "in_transit", "booked"] %}{% set step_idx = 2 %}
+          {% elif st in ["delivered", "completed"] %}{% set step_idx = 3 %}
+          {% endif %}
+          {% set is_cancelled = st in ["cancelled", "canceled", "returned", "failed"] %}
+
+          <article class="bg-[#ffffff] border border-neutral-200 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+              <div>
+                <p class="text-[11px] text-neutral-500">{% if lang == 'bn' %}অর্ডার নম্বর{% else %}Order ID{% endif %}</p>
+                <p class="text-sm sm:text-base font-bold font-mono text-neutral-900">#{{ order["id"] }}</p>
+              </div>
+              <span class="px-2.5 py-1 text-[11px] font-semibold rounded-full uppercase {{ 'bg-red-100 text-red-700' if is_cancelled else 'bg-neutral-900 text-white' }}">
+                {{ order["status"] }}
+              </span>
+            </div>
+
+            <!-- 4-Step Progress Bar -->
+            {% if not is_cancelled %}
+              {% set steps = ['Pending', 'Confirmed', 'Shipped', 'Delivered'] %}
+              <div class="grid grid-cols-4 gap-1.5 pt-1">
+                {% for label in steps %}
+                  {% set active = loop.index0 <= step_idx %}
+                  <div class="space-y-1">
+                    <div class="h-1.5 rounded-full {{ 'bg-neutral-900' if active else 'bg-neutral-200' }}"></div>
+                    <p class="text-[10px] font-medium {{ 'text-neutral-900' if active else 'text-neutral-400' }} text-center">
+                      {{ label }}
+                    </p>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <!-- Items -->
+            <div class="space-y-1.5 text-xs sm:text-sm bg-neutral-50 border border-neutral-200 rounded-xl p-3">
+              {% for item in order["items"] %}
+                <div class="flex items-center justify-between gap-2 py-0.5">
+                  <span class="text-neutral-800">{{ item["title"] }} &times; {{ item["qty"] }}</span>
+                  <span class="font-mono font-semibold text-neutral-900 shrink-0">৳{{ "{:,}".format(item["line_total"]) }}</span>
+                </div>
+              {% endfor %}
+              <div class="flex items-center justify-between pt-2 border-t border-neutral-200 text-sm font-bold text-neutral-900">
+                <span>{% if lang == 'bn' %}সর্বমোট{% else %}Total{% endif %}</span>
+                <span class="font-mono">৳{{ "{:,}".format(order["total"]) }}</span>
+              </div>
+            </div>
+
+            <!-- Masked Customer Info + Courier Tracking -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-neutral-500 pt-1">
+              {% set ph = (order["customer"]["phone"] or "") | string %}
+              {% set masked_ph = (ph[:3] ~ "****" ~ ph[-4:]) if ph|length >= 7 else ph %}
+              <p>
+                {{ order["customer"]["name"] }} • <span class="font-mono">{{ masked_ph }}</span>
+              </p>
+
+              {% if order.get("tracking_code") %}
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-neutral-800 bg-neutral-100 px-2 py-1 rounded-lg">
+                    {{ order["tracking_code"] }}
+                  </span>
+                  <button
+                    type="button"
+                    onclick="copyTracking({{ order['tracking_code'] | tojson }}, this)"
+                    class="text-[11px] font-medium text-neutral-900 hover:underline cursor-pointer"
+                  >
+                    {% if lang == 'bn' %}কপি{% else %}Copy{% endif %}
+                  </button>
+                </div>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="text-center py-10 px-4 border border-dashed border-neutral-300 rounded-2xl space-y-1.5">
+        <i class="fa-solid fa-box-open text-xl text-neutral-400"></i>
+        <p class="text-xs sm:text-sm font-medium text-neutral-700">
+          {% if lang == 'bn' %}এখনো কোনো অর্ডার লোড করা হয়নি{% else %}No orders loaded yet{% endif %}
+        </p>
+        <p class="text-[11px] text-neutral-500">
+          {% if lang == 'bn' %}
+            উপরে আপনার অর্ডার নম্বর ও মোবাইল নম্বর দিয়ে সার্চ করুন।
+          {% else %}
+            Enter your Order ID and phone number above to view live status.
+          {% endif %}
+        </p>
+      </section>
+    {% endif %}
+
+  </main>
+
+  <!-- Flush White Bottom Dock -->
+  <nav id="whiteDock" aria-label="App navigation" class="white-dock">
+    <div class="max-w-3xl mx-auto grid grid-cols-3">
+      <a
+        href="/"
+        data-dock="home"
+        class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <i class="fa-solid fa-house text-sm"></i>
+        <span>{% if lang == 'bn' %}হোম{% else %}Home{% endif %}</span>
+      </a>
+      <a
+        href="/cart"
+        data-dock="cart"
+        class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <span class="inline-flex items-center gap-1">
+          <i class="fa-solid fa-bag-shopping text-sm"></i>
+          <span
+            id="dockCartBadge"
+            class="px-1.5 rounded-full bg-[#0d0d0d] text-white text-[9px] font-bold {{ '' if (cart_count and cart_count > 0) else 'hidden' }}"
+          >
+            {{ cart_count or 0 }}
+          </span>
+        </span>
+        <span>{% if lang == 'bn' %}কার্ট{% else %}Cart{% endif %}</span>
+      </a>
+      <a
+        href="/orders"
+        data-dock="orders"
+        class="dock-item is-active py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <i class="fa-solid fa-box text-sm"></i>
+        <span>{% if lang == 'bn' %}অর্ডার{% else %}Orders{% endif %}</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    function copyTracking(code, btn) {
+      if (!code || !navigator.clipboard) return;
+      navigator.clipboard.writeText(code).then(() => {
+        const old = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = old; }, 1400);
+      }).catch(() => {});
+    }
+
+    (() => {
+      const dock = document.getElementById('whiteDock');
+      let lastY = window.scrollY;
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY;
+        if (y <= 40) {
+          dock?.classList.remove('is-hidden-scroll');
+        } else if (y > lastY + 8) {
+          dock?.classList.add('is-hidden-scroll');
+        } else if (y < lastY - 12) {
+          dock?.classList.remove('is-hidden-scroll');
+        }
+        lastY = y;
+      }, { passive: true });
+    })();
+  </script>
+
+</body>
+</html>
