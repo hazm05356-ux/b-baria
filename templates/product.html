@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+
+  {% set prod_title = product.title_bn if (lang == 'bn' and product.title_bn) else product.title %}
+  {% set prod_category = product.category_bn if (lang == 'bn' and product.category_bn) else (product.category or '') %}
+  {% set prod_desc = product.description_bn if (lang == 'bn' and product.description_bn) else (product.description or '') %}
+  {% set show_discount = product.discount_enabled and product.discount_percent %}
+  {% set gallery = product.images if (product.images and product.images|length > 0) else [product.image_url] %}
+  {% set colors = product.colors if product.colors else [] %}
+  {% set sizes = product.sizes if product.sizes else [] %}
+  {% set inside_charge = product.delivery_inside_dhaka if product.delivery_inside_dhaka is not none else 0 %}
+  {% set outside_charge = product.delivery_outside_dhaka if product.delivery_outside_dhaka is not none else 0 %}
+  {% set default_delivery = 0 if product.free_delivery else inside_charge %}
+  {% set default_zone = 'free' if product.free_delivery else 'inside_dhaka' %}
+  {% set stock_qty = product.stock if (product.stock is defined and product.stock is not none) else 10 %}
+  {% set is_out_of_stock = stock_qty <= 0 %}
+
+  {% set spec_type = product.sport_type or product.type or product.product_type or '' %}
+  {% set spec_weight = product.weight_spec or product.weight or '' %}
+  {% set spec_finish = product.sole_spec or product.finish_build or product.finish or '' %}
+  {% set spec_compat = product.handedness or product.compatibility or '' %}
+
+  <title>{{ prod_title }} — {{ store_name or 'Store Name' }}</title>
+  <meta name="description" content="{{ prod_desc[:155] if prod_desc else prod_title }}">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    html, body {
+      background-color: #ffffff;
+      font-family: 'Inter', sans-serif;
+    }
+    .display-font {
+      font-family: 'Cormorant Garamond', serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Top Glass Navbar: hidden at page start, slides down on scroll */
+    .glass-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: rgba(13, 13, 13, 0.72);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      transform: translateY(-115%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .glass-nav.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .glass-icon-btn {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.22);
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .glass-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+
+    @keyframes cartJump {
+      0%   { transform: translateY(0) scale(1); }
+      28%  { transform: translateY(-7px) scale(1.12); }
+      52%  { transform: translateY(1px) scale(0.95); }
+      76%  { transform: translateY(-3px) scale(1.04); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    .cart-jump {
+      animation: cartJump 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-blur-up {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(14px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-blur-up.is-visible {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0);
+    }
+
+    .gallery-track {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .gallery-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+    }
+
+    .variant-group {
+      position: relative;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      padding: 0.25rem;
+      border-radius: 0.75rem;
+      background: #f5f5f5;
+      border: 1px solid #e5e5e5;
+    }
+    .variant-pill {
+      position: absolute;
+      top: 0.25rem;
+      left: 0.25rem;
+      height: calc(100% - 0.5rem);
+      border-radius: 0.5rem;
+      background: #0d0d0d;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, width;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .variant-btn {
+      position: relative;
+      z-index: 1;
+      transition: color 0.22s ease;
+    }
+    .variant-btn.is-active {
+      color: #ffffff;
+    }
+
+    .btn-add-pop {
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      color: #0d0d0d;
+      border: 1px solid #0d0d0d;
+      transition: background-color 0.22s ease, color 0.22s ease, transform 0.16s ease;
+    }
+    .btn-add-pop:hover:not(:disabled) {
+      background: #f5f5f5;
+    }
+    .btn-add-pop.is-popped {
+      background: #0d0d0d;
+      color: #ffffff;
+      transform: scale(0.98);
+    }
+    .btn-add-pop .ripple-wave {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: rgba(13, 13, 13, 0.92);
+      animation: blackWaterPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+    @keyframes blackWaterPop {
+      0% { transform: scale(0); opacity: 0.95; }
+      70% { transform: scale(2.8); opacity: 0.6; }
+      100% { transform: scale(3.5); opacity: 0; }
+    }
+
+    /* Bottom Dock: visible at page start, hides on scroll */
+    .white-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: #ffffff;
+      border-top: 1px solid #e5e5e5;
+      transform: translateY(105%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .white-dock.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .dock-item {
+      color: #525252;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+    .dock-item.is-active {
+      color: #0d0d0d;
+      background: #f3f4f6;
+      box-shadow: inset 0 2px 6px rgba(13, 13, 13, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <!-- Top Glass Navbar -->
+  <header id="glassHeader" class="glass-nav text-white">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2.5">
+      <button
+        id="navSearchToggle"
+        type="button"
+        aria-label="{% if lang == 'bn' %}পণ্য খুঁজুন{% else %}Search products{% endif %}"
+        class="glass-icon-btn w-9 h-9 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+      >
+        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+      </button>
+
+      <a
+        href="/"
+        class="display-font text-lg sm:text-xl font-bold tracking-wider uppercase text-white truncate text-center px-1"
+      >
+        {{ store_name or 'Store Name' }}
+      </a>
+
+      <a
+        id="headerCartBtn"
+        href="/cart"
+        aria-label="Shopping cart"
+        class="glass-icon-btn relative w-10 h-9 rounded-xl flex items-center justify-center shrink-0"
+      >
+        <i id="headerCartIcon" class="fa-solid fa-cart-shopping text-sm text-white drop-shadow"></i>
+        <span
+          id="headerCartBadge"
+          class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[#0d0d0d] border border-[#0d0d0d]/20 text-[10px] font-bold flex items-center justify-center leading-none shadow {{ '' if (cart_count and cart_count > 0) else 'hidden' }}"
+        >
+          {{ cart_count or 0 }}
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Live Search Modal Box -->
+  <div id="liveSearchModal" class="hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm px-3 pt-16 sm:pt-20">
+    <div id="liveSearchPanel" class="max-w-xl mx-auto bg-[#0d0d0d]/95 border border-white/20 rounded-2xl shadow-2xl overflow-hidden text-white">
+      <form action="/search" method="GET" class="flex items-center gap-2 px-3.5 py-2.5 border-b border-white/15">
+        <i class="fa-solid fa-magnifying-glass text-white/60 text-sm"></i>
+        <input
+          id="liveSearchInput"
+          type="search"
+          name="q"
+          autocomplete="off"
+          placeholder="{% if lang == 'bn' %}পণ্য, ক্যাটাগরি বা কিওয়ার্ড লিখুন...{% else %}Type product, category or keyword...{% endif %}"
+          class="w-full bg-transparent text-sm text-white placeholder-white/50 focus:outline-none"
+        >
+        <button
+          id="liveSearchClose"
+          type="button"
+          aria-label="Close search"
+          class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center cursor-pointer"
+        >
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </form>
+
+      <div id="liveSearchResults" class="max-h-80 overflow-y-auto divide-y divide-white/10 text-xs">
+        <div class="px-4 py-6 text-center text-white/50">
+          {% if lang == 'bn' %}খুঁজতে লিখতে শুরু করুন...{% else %}Start typing to search live...{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toastBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-xl bg-[#0d0d0d] text-white text-xs font-medium shadow-xl border border-white/15"></div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-5 pt-4 pb-6 sm:pt-6 sm:pb-10 space-y-8">
+
+    <section id="productCard" class="card-blur-up bg-[#ffffff] border border-neutral-200 rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start">
+
+      <div class="relative bg-neutral-50">
+        <div class="relative aspect-[4/5] w-full overflow-hidden">
+          {% if show_discount %}
+          <div
+            class="absolute top-3 left-3 z-10 bg-red-600 text-white text-[11px] font-semibold px-2.5 py-1 rounded leading-tight flex flex-col items-start"
+            {% if product.countdown_end %}data-countdown="{{ product.countdown_end }}"{% endif %}
+          >
+            <span>-{{ product.discount_percent }}%</span>
+            {% if product.countdown_end %}
+            <span class="timer-text font-mono text-[10px] opacity-95">00:00:00</span>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <div id="galleryTrack" class="gallery-track">
+            {% for img_url in gallery %}
+            <div class="gallery-slide">
+              <img
+                src="{{ img_url }}"
+                alt="{{ prod_title }} {{ loop.index }}"
+                class="w-full h-full object-cover select-none"
+                loading="{{ 'eager' if loop.first else 'lazy' }}"
+              >
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        {% if gallery|length > 1 %}
+        <button
+          type="button"
+          onclick="slideGallery(-1)"
+          aria-label="Previous image"
+          class="w-8 h-8 bg-[#ffffff]/95 border border-neutral-300 rounded-full text-xs text-neutral-800 hover:bg-neutral-100 flex items-center justify-center absolute left-2.5 top-1/2 -translate-y-1/2 cursor-pointer z-10"
+        >
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <button
+          type="button"
+          onclick="slideGallery(1)"
+          aria-label="Next image"
+          class="w-8 h-8 bg-[#ffffff]/95 border border-neutral-300 rounded-full text-xs text-neutral-800 hover:bg-neutral-100 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer z-10"
+        >
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+
+        <div class="flex items-center justify-center gap-2 p-2.5 bg-white border-t border-neutral-200 overflow-x-auto no-scrollbar">
+          {% for img_url in gallery %}
+          <button
+            type="button"
+            onclick="selectGalleryIndex({{ loop.index0 }})"
+            class="thumb-btn w-12 h-14 border rounded-lg overflow-hidden bg-neutral-50 shrink-0 transition cursor-pointer {{ 'border-neutral-900 ring-1 ring-neutral-900' if loop.index0 == 0 else 'border-neutral-200' }}"
+          >
+            <img src="{{ img_url }}" alt="{{ prod_title }} {{ loop.index }}" class="w-full h-full object-cover">
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="p-4 sm:p-7 space-y-4">
+        <div class="space-y-1.5 border-b border-neutral-200 pb-3.5">
+          <div class="flex items-start justify-between gap-2">
+            <h1 class="display-font text-2xl sm:text-3xl font-bold uppercase tracking-wider text-neutral-900 leading-tight">{{ prod_title }}</h1>
+            <button
+              type="button"
+              onclick="shareProductLink()"
+              aria-label="Share product"
+              class="w-8 h-8 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <i class="fa-solid fa-share-nodes text-xs"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            {% if prod_category %}
+            <span class="text-xs uppercase tracking-widest text-neutral-500">{{ prod_category }}</span>
+            {% endif %}
+            {% if is_out_of_stock %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 text-red-700">{% if lang == 'bn' %}স্টক শেষ{% else %}Out of Stock{% endif %}</span>
+            {% elif stock_qty <= 3 %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800">{% if lang == 'bn' %}মাত্র {{ stock_qty }}টি বাকি{% else %}Only {{ stock_qty }} left{% endif %}</span>
+            {% else %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">{% if lang == 'bn' %}ইন স্টক{% else %}In Stock{% endif %}</span>
+            {% endif %}
+          </div>
+
+          <div class="pt-1 flex items-baseline gap-2">
+            {% if show_discount and product.compare_price %}
+            <span class="text-sm font-mono text-neutral-400 line-through">৳{{ "{:,}".format(product.compare_price) }}</span>
+            <span class="text-lg sm:text-xl font-mono font-semibold text-neutral-900">৳{{ "{:,}".format(product.price) }}</span>
+            {% else %}
+            <span class="text-lg sm:text-xl font-mono font-semibold text-neutral-900">৳{{ "{:,}".format(product.price) }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if prod_desc %}
+        <div class="space-y-1">
+          <h2 class="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+            {% if lang == 'bn' %}বিস্তারিত{% else %}Details{% endif %}
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed text-neutral-700">{{ prod_desc }}</p>
+        </div>
+        {% endif %}
+
+        {% if colors %}
+        <div class="space-y-1.5">
+          <p class="text-xs font-medium uppercase tracking-wider text-neutral-700">
+            {% if lang == 'bn' %}কালার{% else %}Color{% endif %}
+          </p>
+          <div class="variant-group" data-variant-group="color">
+            <span class="variant-pill" data-variant-pill="color"></span>
+            {% for color in colors %}
+            <button
+              type="button"
+              data-variant-group="color"
+              data-variant-value="{{ color }}"
+              onclick="selectVariant('color', this.dataset.variantValue, this)"
+              class="variant-btn px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer {{ 'is-active text-white' if loop.first else 'text-neutral-800' }}"
+            >
+              {{ color }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if sizes %}
+        <div class="space-y-1.5">
+          <p class="text-xs font-medium uppercase tracking-wider text-neutral-700">
+            {% if lang == 'bn' %}সাইজ{% else %}Size{% endif %}
+          </p>
+          <div class="variant-group" data-variant-group="size">
+            <span class="variant-pill" data-variant-pill="size"></span>
+            {% for size in sizes %}
+            <button
+              type="button"
+              data-variant-group="size"
+              data-variant-value="{{ size }}"
+              onclick="selectVariant('size', this.dataset.variantValue, this)"
+              class="variant-btn px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer {{ 'is-active text-white' if loop.first else 'text-neutral-800' }}"
+            >
+              {{ size }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if product.material or product.sku or spec_type or spec_weight or spec_finish or spec_compat %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-neutral-600 bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5">
+          {% if product.material %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">{% if lang == 'bn' %}মেটেরিয়াল{% else %}Material{% endif %}</span>
+            <span class="font-semibold text-neutral-900 text-right">{{ product.material }}</span>
+          </div>
+          {% endif %}
+          {% if product.sku %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">SKU</span>
+            <button
+              type="button"
+              onclick="copySku('{{ product.sku | e }}')"
+              class="inline-flex items-center gap-1.5 font-mono font-semibold text-neutral-900 hover:underline cursor-pointer"
+              title="Copy SKU"
+            >
+              <span>{{ product.sku }}</span>
+              <i class="fa-regular fa-copy text-[10px] text-neutral-500"></i>
+            </button>
+          </div>
+          {% endif %}
+          {% if spec_type %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">{% if lang == 'bn' %}টাইপ{% else %}Type{% endif %}</span>
+            <span class="font-semibold text-neutral-900 text-right">{{ spec_type }}</span>
+          </div>
+          {% endif %}
+          {% if spec_weight %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">{% if lang == 'bn' %}ওজন / স্পেক{% else %}Weight / Spec{% endif %}</span>
+            <span class="font-semibold text-neutral-900 text-right">{{ spec_weight }}</span>
+          </div>
+          {% endif %}
+          {% if spec_finish %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">{% if lang == 'bn' %}ফিনিশ / বিল্ড{% else %}Finish / Build{% endif %}</span>
+            <span class="font-semibold text-neutral-900 text-right">{{ spec_finish }}</span>
+          </div>
+          {% endif %}
+          {% if spec_compat %}
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium uppercase text-neutral-500">{% if lang == 'bn' %}কম্প্যাটিবিলিটি{% else %}Compatibility{% endif %}</span>
+            <span class="font-semibold text-neutral-900 text-right">{{ spec_compat }}</span>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            {% if is_out_of_stock %}disabled{% endif %}
+            onclick="addToCartAnimated({{ product.id }}, this, event, true)"
+            class="btn-add-pop px-4 py-2.5 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i class="fa-solid fa-cart-plus relative z-10"></i>
+            <span class="relative z-10">
+              {% if is_out_of_stock %}
+                {% if lang == 'bn' %}স্টক শেষ{% else %}Out of Stock{% endif %}
+              {% else %}
+                {% if lang == 'bn' %}কার্টে যোগ করুন{% else %}Add to Cart{% endif %}
+              {% endif %}
+            </span>
+          </button>
+        </div>
+
+        <form
+          id="quickOrderForm"
+          action="/order/quick"
+          method="POST"
+          novalidate
+          class="bg-[#ffffff] border border-neutral-200 rounded-xl p-3.5 sm:p-4 space-y-3"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="product_id" value="{{ product.id }}">
+          <input type="hidden" id="selectedColorInput" name="selected_color" value="{{ colors[0] if colors else '' }}">
+          <input type="hidden" id="selectedSizeInput" name="selected_size" value="{{ sizes[0] if sizes else '' }}">
+          <input type="hidden" id="deliveryZoneInput" name="delivery_zone" value="{{ default_zone }}">
+          <input type="hidden" id="deliveryChargeInput" name="delivery_charge" value="{{ default_delivery }}">
+
+          <h2 class="display-font text-lg font-bold uppercase tracking-wider text-neutral-900">
+            {% if lang == 'bn' %}সরাসরি অর্ডার ফর্ম{% else %}Direct Order{% endif %}
+          </h2>
+
+          <div>
+            <label for="order_qty" class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}পরিমাণ{% else %}Quantity{% endif %}
+            </label>
+            <input
+              id="order_qty"
+              name="qty"
+              type="number"
+              min="1"
+              {% if stock_qty > 0 %}max="{{ stock_qty }}"{% endif %}
+              value="1"
+              {% if is_out_of_stock %}disabled{% endif %}
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-xl text-neutral-900 font-mono focus:outline-none focus:border-neutral-900 disabled:bg-neutral-100"
+            >
+          </div>
+
+          <div>
+            <label for="customer_name" class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}আপনার নাম{% else %}Name{% endif %}
+            </label>
+            <input
+              id="customer_name"
+              name="customer_name"
+              type="text"
+              required
+              placeholder="{% if lang == 'bn' %}পূর্ণ নাম লিখুন{% else %}Enter your full name{% endif %}"
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-xl text-neutral-900 focus:outline-none focus:border-neutral-900"
+            >
+          </div>
+
+          <div>
+            <label for="customer_phone" class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}ফোন নাম্বার{% else %}Phone Number{% endif %}
+            </label>
+            <input
+              id="customer_phone"
+              name="customer_phone"
+              type="tel"
+              required
+              placeholder="01XXXXXXXXX"
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-xl text-neutral-900 focus:outline-none focus:border-neutral-900"
+            >
+            <p id="phoneError" class="hidden text-[11px] text-red-600 mt-1">
+              {% if lang == 'bn' %}সঠিক ১১ ডিজিটের মোবাইল নাম্বার দিন (যেমন: 017XXXXXXXX){% else %}Enter a valid Bangladesh mobile number (e.g. 017XXXXXXXX).{% endif %}
+            </p>
+          </div>
+
+          <div>
+            <label for="shipping_address" class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}ঠিকানা{% else %}Address{% endif %}
+            </label>
+            <textarea
+              id="shipping_address"
+              name="shipping_address"
+              rows="2"
+              required
+              placeholder="{% if lang == 'bn' %}বিস্তারিত ডেলিভারি ঠিকানা লিখুন{% else %}Enter full delivery address{% endif %}"
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-xl text-neutral-900 focus:outline-none focus:border-neutral-900"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="order_note" class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}অর্ডার নোট (ঐচ্ছিক){% else %}Order Note (Optional){% endif %}
+            </label>
+            <textarea
+              id="order_note"
+              name="order_note"
+              rows="2"
+              placeholder="{% if lang == 'bn' %}ডেলিভারি বা প্যাকেজিং নিয়ে কোনো নোট থাকলে লিখুন{% else %}Any delivery or packaging note...{% endif %}"
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-xl text-neutral-900 focus:outline-none focus:border-neutral-900"
+            ></textarea>
+          </div>
+
+          <!-- Delivery Zone placed below Order Note -->
+          <div>
+            <label class="block text-xs font-medium text-neutral-700 mb-1">
+              {% if lang == 'bn' %}ডেলিভারি এলাকা{% else %}Delivery Zone{% endif %}
+            </label>
+            {% if product.free_delivery %}
+            <div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+              {% if lang == 'bn' %}ফ্রি ডেলিভারি (৳0){% else %}Free Delivery (৳0){% endif %}
+            </div>
+            {% else %}
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-zone="inside_dhaka"
+                data-charge="{{ inside_charge }}"
+                onclick="selectDeliveryZone(this)"
+                class="delivery-zone-btn px-3 py-2 rounded-xl border border-neutral-900 bg-neutral-900 text-white text-xs font-medium cursor-pointer"
+              >
+                {% if lang == 'bn' %}ঢাকার ভেতরে{% else %}Inside Dhaka{% endif %}
+                <span class="font-mono block text-[10px] opacity-85">৳{{ "{:,}".format(inside_charge) }}</span>
+              </button>
+              <button
+                type="button"
+                data-zone="outside_dhaka"
+                data-charge="{{ outside_charge }}"
+                onclick="selectDeliveryZone(this)"
+                class="delivery-zone-btn px-3 py-2 rounded-xl border border-neutral-300 bg-white text-neutral-800 text-xs font-medium cursor-pointer"
+              >
+                {% if lang == 'bn' %}ঢাকার বাইরে{% else %}Outside Dhaka{% endif %}
+                <span class="font-mono block text-[10px] opacity-75">৳{{ "{:,}".format(outside_charge) }}</span>
+              </button>
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- Live Price + Delivery Breakdown -->
+          <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3 text-xs space-y-1.5">
+            <div class="flex justify-between text-neutral-600">
+              <span>{% if lang == 'bn' %}পণ্যের মূল্য{% else %}Subtotal{% endif %}</span>
+              <span class="font-mono">৳<span id="summarySubtotal">{{ "{:,}".format(product.price) }}</span></span>
+            </div>
+            <div class="flex justify-between text-neutral-600">
+              <span>{% if lang == 'bn' %}ডেলিভারি চার্জ{% else %}Delivery{% endif %}</span>
+              <span class="font-mono">৳<span id="summaryDelivery">{{ "{:,}".format(default_delivery) }}</span></span>
+            </div>
+            <div class="flex justify-between font-semibold text-neutral-900 border-t border-neutral-200 pt-1.5 text-sm">
+              <span>{% if lang == 'bn' %}সর্বমোট{% else %}Total{% endif %}</span>
+              <span class="font-mono">৳<span id="summaryTotal">{{ "{:,}".format(product.price + default_delivery) }}</span></span>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            {% if is_out_of_stock %}disabled{% endif %}
+            class="w-full py-2.5 bg-neutral-900 text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-neutral-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {% if is_out_of_stock %}
+              {% if lang == 'bn' %}স্টক শেষ{% else %}Out of Stock{% endif %}
+            {% else %}
+              {% if lang == 'bn' %}অর্ডার কনফার্ম করুন{% else %}Confirm Order{% endif %}
+            {% endif %}
+          </button>
+        </form>
+      </div>
+    </section>
+
+    {% if related_products %}
+    <section aria-label="May you like" class="relative space-y-3">
+      <h2 class="display-font text-xl sm:text-2xl font-bold uppercase tracking-wider text-neutral-900">
+        {% if lang == 'bn' %}আপনার পছন্দ হতে পারে{% else %}May You Like{% endif %}
+      </h2>
+
+      <div id="bottomSlider" class="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth no-scrollbar pb-1">
+        {% for item in related_products %}
+        {% set rel_title = item.title_bn if (lang == 'bn' and item.title_bn) else item.title %}
+        {% set rel_category = item.category_bn if (lang == 'bn' and item.category_bn) else (item.category or '') %}
+        {% set rel_desc = item.description_bn if (lang == 'bn' and item.description_bn) else (item.description or '') %}
+        {% set rel_discount = item.discount_enabled and item.discount_percent %}
+        <article class="w-[168px] sm:w-[205px] shrink-0 bg-[#ffffff] border border-neutral-200 rounded-xl overflow-hidden flex flex-col justify-between">
+          <div>
+            <a href="/product/{{ item.slug }}" class="block">
+              <div class="relative aspect-[4/5] bg-neutral-50 overflow-hidden">
+                {% if rel_discount %}
+                <div
+                  class="absolute top-1.5 left-1.5 z-10 bg-red-600 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded leading-tight flex flex-col items-start"
+                  {% if item.countdown_end %}data-countdown="{{ item.countdown_end }}"{% endif %}
+                >
+                  <span>-{{ item.discount_percent }}%</span>
+                  {% if item.countdown_end %}
+                  <span class="timer-text font-mono text-[9px] opacity-95">00:00:00</span>
+                  {% endif %}
+                </div>
+                {% endif %}
+                <img src="{{ item.image_url }}" alt="{{ rel_title }}" class="w-full h-full object-cover">
+              </div>
+            </a>
+
+            <div class="p-2.5 space-y-1">
+              <h3 class="display-font text-sm font-bold uppercase tracking-wide text-neutral-900 truncate">{{ rel_title }}</h3>
+              {% if rel_category %}
+              <p class="text-[10px] uppercase tracking-wider text-neutral-500 truncate">{{ rel_category }}</p>
+              {% endif %}
+              <p class="text-[11px] leading-snug text-neutral-600 line-clamp-2">{{ rel_desc }}</p>
+            </div>
+          </div>
+
+          <div class="px-2.5 pb-2.5 pt-1 flex items-center justify-between gap-2">
+            {% if rel_discount and item.compare_price %}
+            <div class="flex items-baseline gap-1.5 min-w-0">
+              <span class="text-[11px] font-mono text-neutral-400 line-through truncate">৳{{ "{:,}".format(item.compare_price) }}</span>
+              <span class="text-xs font-mono font-semibold text-neutral-900 truncate">৳{{ "{:,}".format(item.price) }}</span>
+            </div>
+            {% else %}
+            <p class="text-xs font-mono font-semibold text-neutral-900 truncate">৳{{ "{:,}".format(item.price) }}</p>
+            {% endif %}
+
+            <button
+              type="button"
+              onclick="addToCartAnimated({{ item.id }}, this, event, false)"
+              aria-label="Add {{ rel_title }} to cart"
+              class="btn-add-pop w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 cursor-pointer"
+            >
+              <i class="fa-solid fa-cart-plus relative z-10"></i>
+            </button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+
+      <button
+        type="button"
+        onclick="slideRow('bottomSlider', -1)"
+        aria-label="Scroll left"
+        class="hidden sm:flex w-7 h-7 bg-[#ffffff] border border-neutral-300 rounded-full text-[11px] text-neutral-800 hover:bg-neutral-100 items-center justify-center absolute -left-3 top-1/2 cursor-pointer"
+      >
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+      <button
+        type="button"
+        onclick="slideRow('bottomSlider', 1)"
+        aria-label="Scroll right"
+        class="hidden sm:flex w-7 h-7 bg-[#ffffff] border border-neutral-300 rounded-full text-[11px] text-neutral-800 hover:bg-neutral-100 items-center justify-center absolute -right-3 top-1/2 cursor-pointer"
+      >
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+    </section>
+    {% endif %}
+
+  </main>
+
+  <!-- Black Footer -->
+  <footer class="bg-[#0d0d0d] text-neutral-300 border-t border-neutral-800 mt-auto pb-16">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-7 grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
+      <div class="space-y-1.5">
+        <p class="display-font text-lg font-bold tracking-wider uppercase text-white">
+          {{ store_name or 'Store Name' }}
+        </p>
+        {% if footer_note %}
+        <p class="text-neutral-400 leading-relaxed">{{ footer_note }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-1 text-neutral-400">
+        {% if store_phone %}<p><span class="text-neutral-500">Phone:</span> {{ store_phone }}</p>{% endif %}
+        {% if store_email %}<p><span class="text-neutral-500">Email:</span> {{ store_email }}</p>{% endif %}
+        {% if store_address %}<p><span class="text-neutral-500">Address:</span> {{ store_address }}</p>{% endif %}
+      </div>
+
+      <div class="flex sm:justify-end items-start gap-4 text-neutral-200 text-base">
+        {% if social_fb_enabled == '1' and social_fb_url %}
+        <a href="{{ social_fb_url }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="hover:text-white">
+          <i class="fa-brands fa-facebook"></i>
+        </a>
+        {% endif %}
+        {% if social_ig_enabled == '1' and social_ig_url %}
+        <a href="{{ social_ig_url }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="hover:text-white">
+          <i class="fa-brands fa-instagram"></i>
+        </a>
+        {% endif %}
+        {% if social_wa_enabled == '1' and social_wa_url %}
+        <a href="{{ social_wa_url }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" class="hover:text-white">
+          <i class="fa-brands fa-whatsapp"></i>
+        </a>
+        {% endif %}
+        {% if social_yt_enabled == '1' and social_yt_url %}
+        <a href="{{ social_yt_url }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" class="hover:text-white">
+          <i class="fa-brands fa-youtube"></i>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-3 border-t border-white/10 text-[11px] text-neutral-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 text-neutral-400">
+        <p>
+          {% if lang == 'bn' %}&copy; 2026 {{ store_name or 'স্টোর নেম' }}।{% else %}&copy; 2026 {{ store_name or 'Store Name' }}.{% endif %}
+        </p>
+        {% for pol in (policies or []) %}
+        <button
+          type="button"
+          onclick="openPolicyModal({{ pol.title | tojson }}, 'policyText_{{ pol.id }}')"
+          class="hover:text-white underline-offset-4 hover:underline cursor-pointer"
+        >
+          {{ pol.title }}
+        </button>
+        {% endfor %}
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/lang/en" class="hover:text-white {{ 'text-white font-semibold' if (lang or 'en') == 'en' else '' }}">EN</a>
+        <a href="/lang/bn" class="hover:text-white {{ 'text-white font-semibold' if lang == 'bn' else '' }}">বাংলা</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Hidden policy payloads -->
+  <div class="hidden">
+    {% for pol in (policies or []) %}
+    <div id="policyText_{{ pol.id }}">{{ pol.content }}</div>
+    {% endfor %}
+  </div>
+
+  <!-- Single Reusable Policy Modal -->
+  <div id="policyModal" class="hidden fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm p-4 flex items-center justify-center">
+    <div id="policyModalCard" class="w-full max-w-lg bg-[#0d0d0d] text-neutral-200 border border-white/15 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <h3 id="policyModalTitle" class="display-font text-xl font-bold uppercase tracking-wider text-white"></h3>
+        <button type="button" onclick="closePolicyModal()" aria-label="Close policy" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="policyModalBody" class="p-4 text-xs sm:text-sm leading-relaxed whitespace-pre-line max-h-[65vh] overflow-y-auto text-neutral-300"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Dock -->
+  <nav id="whiteDock" aria-label="App navigation" class="white-dock is-visible">
+    <div class="max-w-3xl mx-auto grid grid-cols-3">
+      <a href="/" data-dock="home" class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <i class="fa-solid fa-house text-sm"></i>
+        <span>Home</span>
+      </a>
+      <a href="/cart" data-dock="cart" class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <span class="inline-flex items-center gap-1">
+          <i class="fa-solid fa-bag-shopping text-sm"></i>
+          <span
+            id="dockCartBadge"
+            class="px-1.5 rounded-full bg-[#0d0d0d] text-white text-[9px] font-bold {{ '' if (cart_count and cart_count > 0) else 'hidden' }}"
+          >
+            {{ cart_count or 0 }}
+          </span>
+        </span>
+        <span>Cart</span>
+      </a>
+      <a href="/orders" data-dock="orders" class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <i class="fa-solid fa-box text-sm"></i>
+        <span>Orders</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    const galleryImages = {{ gallery | tojson }};
+    const fallbackProducts = {{ ([product] + (related_products or [])) | tojson }};
+    const UNIT_PRICE = Number({{ product.price or 0 }}) || 0;
+    const FREE_DELIVERY = {{ 'true' if product.free_delivery else 'false' }};
+    const MAX_STOCK = {{ stock_qty if stock_qty > 0 else 9999 }};
+    let currentDeliveryCharge = FREE_DELIVERY ? 0 : (Number({{ default_delivery }}) || 0);
+
+    let catalogCache = null;
+    let searchTimer = null;
+    let currentImgIdx = 0;
+    let cartCount = Number({{ cart_count or 0 }}) || 0;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      if (!el || !msg) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    async function copyText(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }
+
+    async function copySku(sku) {
+      const ok = await copyText(sku);
+      showToast(ok ? `SKU copied: ${sku}` : 'Could not copy SKU');
+    }
+
+    async function shareProductLink() {
+      const url = window.location.href;
+      const title = document.title;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (_) {}
+      }
+      const ok = await copyText(url);
+      showToast(ok ? 'Product link copied' : 'Could not copy link');
+    }
+
+    function parseMoneyValue(raw) {
+      const n = Number(String(raw ?? '').replace(/[^0-9.-]/g, ''));
+      return Number.isFinite(n) ? Math.max(0, n) : 0;
+    }
+
+    function updateOrderSummary() {
+      const qtyInput = document.getElementById('order_qty');
+      let parsedQty = parseInt(String(qtyInput?.value || '1').replace(/[^0-9]/g, ''), 10);
+      if (!Number.isFinite(parsedQty) || parsedQty < 1) parsedQty = 1;
+      if (parsedQty > MAX_STOCK) parsedQty = MAX_STOCK;
+      if (qtyInput && !qtyInput.disabled && String(parsedQty) !== qtyInput.value && qtyInput.value !== '') {
+        qtyInput.value = String(parsedQty);
+      }
+
+      const subtotal = UNIT_PRICE * parsedQty;
+      const delivery = FREE_DELIVERY ? 0 : currentDeliveryCharge;
+      const total = subtotal + delivery;
+
+      const subEl = document.getElementById('summarySubtotal');
+      const delEl = document.getElementById('summaryDelivery');
+      const totEl = document.getElementById('summaryTotal');
+      const chargeInput = document.getElementById('deliveryChargeInput');
+
+      if (subEl) subEl.textContent = subtotal.toLocaleString();
+      if (delEl) delEl.textContent = delivery.toLocaleString();
+      if (totEl) totEl.textContent = total.toLocaleString();
+      if (chargeInput) chargeInput.value = String(delivery);
+    }
+
+    function selectDeliveryZone(btn) {
+      if (!btn) return;
+      const zone = btn.dataset.zone || 'inside_dhaka';
+      currentDeliveryCharge = parseMoneyValue(btn.dataset.charge);
+
+      const zoneInput = document.getElementById('deliveryZoneInput');
+      if (zoneInput) zoneInput.value = zone;
+
+      document.querySelectorAll('.delivery-zone-btn').forEach((el) => {
+        const active = el === btn;
+        el.classList.toggle('bg-neutral-900', active);
+        el.classList.toggle('text-white', active);
+        el.classList.toggle('border-neutral-900', active);
+        el.classList.toggle('bg-white', !active);
+        el.classList.toggle('text-neutral-800', !active);
+        el.classList.toggle('border-neutral-300', !active);
+      });
+
+      updateOrderSummary();
+    }
+
+    const orderQtyInput = document.getElementById('order_qty');
+    orderQtyInput?.addEventListener('input', updateOrderSummary);
+    orderQtyInput?.addEventListener('change', () => {
+      const parsedQty = parseInt(String(orderQtyInput.value || '1').replace(/[^0-9]/g, ''), 10);
+      const clamped = Math.min(MAX_STOCK, Math.max(1, Number.isFinite(parsedQty) ? parsedQty : 1));
+      orderQtyInput.value = String(clamped);
+      updateOrderSummary();
+    });
+
+    requestAnimationFrame(() => {
+      const card = document.getElementById('productCard');
+      if (card) card.classList.add('is-visible');
+      positionVariantPills(false);
+      updateOrderSummary();
+    });
+
+    const glassHeader = document.getElementById('glassHeader');
+    const whiteDock = document.getElementById('whiteDock');
+    const navSearchToggle = document.getElementById('navSearchToggle');
+    const liveSearchModal = document.getElementById('liveSearchModal');
+    const liveSearchPanel = document.getElementById('liveSearchPanel');
+    const liveSearchInput = document.getElementById('liveSearchInput');
+    const liveSearchClose = document.getElementById('liveSearchClose');
+    const liveSearchResults = document.getElementById('liveSearchResults');
+    const headerCartBtn = document.getElementById('headerCartBtn');
+    const policyModal = document.getElementById('policyModal');
+    const policyModalCard = document.getElementById('policyModalCard');
+
+    const syncScrollBars = () => {
+      const scrolled = window.scrollY > 70;
+      glassHeader?.classList.toggle('is-visible', scrolled);
+      whiteDock?.classList.toggle('is-visible', !scrolled);
+    };
+    window.addEventListener('scroll', syncScrollBars, { passive: true });
+    syncScrollBars();
+
+    function openLiveSearch() {
+      liveSearchModal?.classList.remove('hidden');
+      setTimeout(() => liveSearchInput?.focus(), 30);
+      renderLiveSearch(liveSearchInput?.value || '');
+    }
+
+    function closeLiveSearch() {
+      liveSearchModal?.classList.add('hidden');
+    }
+
+    navSearchToggle?.addEventListener('click', openLiveSearch);
+    liveSearchClose?.addEventListener('click', closeLiveSearch);
+    liveSearchModal?.addEventListener('click', (e) => {
+      if (!liveSearchPanel?.contains(e.target)) closeLiveSearch();
+    });
+
+    function openPolicyModal(title, sourceId) {
+      const titleEl = document.getElementById('policyModalTitle');
+      const bodyEl = document.getElementById('policyModalBody');
+      const srcEl = document.getElementById(sourceId);
+      if (!policyModal || !titleEl || !bodyEl) return;
+      titleEl.textContent = title;
+      bodyEl.textContent = srcEl ? srcEl.textContent.trim() : '';
+      policyModal.classList.remove('hidden');
+    }
+
+    function closePolicyModal() {
+      policyModal?.classList.add('hidden');
+    }
+
+    policyModal?.addEventListener('click', (e) => {
+      if (!policyModalCard?.contains(e.target)) closePolicyModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (policyModal && !policyModal.classList.contains('hidden')) closePolicyModal();
+        if (liveSearchModal && !liveSearchModal.classList.contains('hidden')) closeLiveSearch();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function loadCatalog() {
+      if (catalogCache) return catalogCache;
+      try {
+        const res = await fetch('/api/products', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.products)) {
+            catalogCache = data.products;
+            return catalogCache;
+          }
+        }
+      } catch (_) {}
+      catalogCache = fallbackProducts;
+      return catalogCache;
+    }
+
+    async function renderLiveSearch(query) {
+      if (!liveSearchResults) return;
+      const q = (query || '').trim().toLowerCase();
+      const items = await loadCatalog();
+      const matches = q
+        ? items.filter((p) =>
+            String(p.title || '').toLowerCase().includes(q) ||
+            String(p.title_bn || '').toLowerCase().includes(q) ||
+            String(p.category || '').toLowerCase().includes(q) ||
+            String(p.sku || '').toLowerCase().includes(q) ||
+            String(p.material || '').toLowerCase().includes(q) ||
+            String(p.sport_type || p.type || p.product_type || '').toLowerCase().includes(q) ||
+            String(p.weight_spec || '').toLowerCase().includes(q) ||
+            String(p.sole_spec || '').toLowerCase().includes(q) ||
+            String(p.handedness || p.compatibility || '').toLowerCase().includes(q) ||
+            String(p.description || '').toLowerCase().includes(q)
+          )
+        : items.slice(0, 6);
+
+      if (!matches.length) {
+        liveSearchResults.innerHTML = `<div class="px-4 py-6 text-center text-white/50">No matching products found.</div>`;
+        return;
+      }
+
+      liveSearchResults.innerHTML = matches.slice(0, 8).map((p) => {
+        const title = escapeHtml(p.title || '');
+        const cat = escapeHtml(p.category || '');
+        const slug = encodeURIComponent(p.slug || '');
+        const img = escapeHtml(p.image_url || '');
+        const price = Number(p.price || 0).toLocaleString();
+        return `
+          <a href="/product/${slug}" class="flex items-center gap-3 px-3.5 py-2.5 hover:bg-white/10 transition">
+            <img src="${img}" alt="${title}" class="w-11 h-14 rounded-lg object-cover bg-white/10 shrink-0">
+            <div class="min-w-0 flex-1">
+              <p class="font-medium text-white truncate">${title}</p>
+              ${cat ? `<p class="text-[10px] uppercase tracking-wider text-white/55 truncate">${cat}</p>` : ''}
+            </div>
+            <span class="font-mono text-xs text-white shrink-0">৳${price}</span>
+          </a>
+        `;
+      }).join('');
+    }
+
+    liveSearchInput?.addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      const val = e.target.value;
+      searchTimer = setTimeout(() => renderLiveSearch(val), 140);
+    });
+
+    function triggerCartJump() {
+      const target = document.getElementById('headerCartIcon') || headerCartBtn;
+      if (!target) return;
+      target.classList.remove('cart-jump');
+      void target.offsetWidth;
+      target.classList.add('cart-jump');
+      clearTimeout(target._jumpTimer);
+      target._jumpTimer = setTimeout(() => target.classList.remove('cart-jump'), 480);
+    }
+
+    headerCartBtn?.addEventListener('click', (e) => {
+      if (headerCartBtn.dataset.jumping === '1') return;
+      e.preventDefault();
+      headerCartBtn.dataset.jumping = '1';
+      triggerCartJump();
+      const href = headerCartBtn.getAttribute('href');
+      setTimeout(() => {
+        window.location.href = href;
+      }, 240);
+    });
+
+    function movePillToButton(group, btn, animate = true) {
+      const container = document.querySelector(`.variant-group[data-variant-group="${group}"]`);
+      const pill = container?.querySelector(`.variant-pill[data-variant-pill="${group}"]`);
+      if (!container || !pill || !btn) return;
+
+      const cRect = container.getBoundingClientRect();
+      const bRect = btn.getBoundingClientRect();
+      const x = bRect.left - cRect.left - 4;
+      const w = bRect.width;
+
+      if (!animate) pill.style.transition = 'none';
+      pill.style.width = `${w}px`;
+      pill.style.transform = `translate3d(${x}px, 0, 0)`;
+      if (!animate) {
+        pill.getBoundingClientRect();
+        pill.style.transition = '';
+      }
+    }
+
+    function positionVariantPills(animate = true) {
+      ['color', 'size'].forEach((group) => {
+        const activeBtn = document.querySelector(`.variant-btn[data-variant-group="${group}"].is-active`);
+        if (activeBtn) movePillToButton(group, activeBtn, animate);
+      });
+    }
+
+    window.addEventListener('resize', () => positionVariantPills(false), { passive: true });
+
+    function selectVariant(group, value, btn) {
+      const inputId = group === 'color' ? 'selectedColorInput' : 'selectedSizeInput';
+      const input = document.getElementById(inputId);
+      if (input) input.value = value;
+
+      document.querySelectorAll(`.variant-btn[data-variant-group="${group}"]`).forEach((el) => {
+        el.classList.toggle('is-active', el === btn);
+        el.classList.toggle('text-white', el === btn);
+        el.classList.toggle('text-neutral-800', el !== btn);
+      });
+
+      movePillToButton(group, btn, true);
+    }
+
+    function selectGalleryIndex(idx) {
+      if (!galleryImages.length) return;
+      currentImgIdx = (idx + galleryImages.length) % galleryImages.length;
+
+      const track = document.getElementById('galleryTrack');
+      if (track) {
+        track.style.transform = `translate3d(-${currentImgIdx * 100}%, 0, 0)`;
+      }
+
+      document.querySelectorAll('.thumb-btn').forEach((btn, i) => {
+        const active = i === currentImgIdx;
+        btn.classList.toggle('border-neutral-900', active);
+        btn.classList.toggle('ring-1', active);
+        btn.classList.toggle('ring-neutral-900', active);
+        btn.classList.toggle('border-neutral-200', !active);
+      });
+    }
+
+    function slideGallery(dir) {
+      selectGalleryIndex(currentImgIdx + dir);
+    }
+
+    function slideRow(id, dir) {
+      const el = document.getElementById(id);
+      if (el) el.scrollBy({ left: dir * 220, behavior: 'smooth' });
+    }
+
+    function syncCartBadges(count) {
+      const n = Math.max(0, Number(count || 0));
+      const dockBadge = document.getElementById('dockCartBadge');
+      const headerBadge = document.getElementById('headerCartBadge');
+      if (dockBadge) {
+        dockBadge.textContent = String(n);
+        dockBadge.classList.toggle('hidden', n <= 0);
+      }
+      if (headerBadge) {
+        headerBadge.textContent = String(n);
+        headerBadge.classList.toggle('hidden', n <= 0);
+      }
+    }
+
+    window.addEventListener('pageshow', async (e) => {
+      if (!e.persisted) return;
+      try {
+        const res = await fetch('/api/cart-count', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.cart_count === 'number') {
+            cartCount = data.cart_count;
+            syncCartBadges(cartCount);
+          }
+        }
+      } catch (_) {}
+    });
+
+    function spawnBlackPop(btn, ev) {
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const wave = document.createElement('span');
+      wave.className = 'ripple-wave';
+      wave.style.width = wave.style.height = `${size}px`;
+      const x = (ev && ev.clientX ? ev.clientX - rect.left : rect.width / 2) - size / 2;
+      const y = (ev && ev.clientY ? ev.clientY - rect.top : rect.height / 2) - size / 2;
+      wave.style.left = `${x}px`;
+      wave.style.top = `${y}px`;
+      btn.appendChild(wave);
+      btn.classList.add('is-popped');
+      clearTimeout(btn._popTimer);
+      btn._popTimer = setTimeout(() => {
+        wave.remove();
+        btn.classList.remove('is-popped');
+      }, 680);
+    }
+
+    async function addToCartAnimated(productId, btn, ev, useSelectedVariants = true) {
+      if (btn?.disabled) return;
+      spawnBlackPop(btn, ev);
+      triggerCartJump();
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const formData = new URLSearchParams();
+      formData.append('csrf_token', csrfToken);
+      formData.append('product_id', String(productId));
+      formData.append('qty', '1');
+      if (useSelectedVariants) {
+        const color = document.getElementById('selectedColorInput')?.value || '';
+        const size = document.getElementById('selectedSizeInput')?.value || '';
+        if (color) formData.append('selected_color', color);
+        if (size) formData.append('selected_size', size);
+      }
+
+      try {
+        const res = await fetch('/cart/add', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRF-Token': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: formData.toString(),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          cartCount = typeof data.cart_count === 'number' ? data.cart_count : cartCount + 1;
+          syncCartBadges(cartCount);
+          showToast('Added to cart');
+        }
+      } catch (_) {}
+    }
+
+    const bdPhoneRegex = /^(?:\+?88)?01[3-9]\d{8}$/;
+    const quickOrderForm = document.getElementById('quickOrderForm');
+    const phoneInput = document.getElementById('customer_phone');
+    const phoneError = document.getElementById('phoneError');
+
+    if (quickOrderForm && phoneInput && phoneError) {
+      quickOrderForm.addEventListener('submit', (e) => {
+        updateOrderSummary();
+        const cleanPhone = phoneInput.value.replace(/[\s-]/g, '').trim();
+        if (!bdPhoneRegex.test(cleanPhone)) {
+          e.preventDefault();
+          phoneError.classList.remove('hidden');
+          phoneInput.classList.add('border-red-600');
+          phoneInput.focus();
+        } else {
+          phoneError.classList.add('hidden');
+          phoneInput.classList.remove('border-red-600');
+          phoneInput.value = cleanPhone;
+        }
+      });
+    }
+
+    function updateTimers() {
+      const now = Date.now();
+      document.querySelectorAll('[data-countdown]').forEach((badge) => {
+        const end = new Date(badge.dataset.countdown).getTime();
+        const diff = end - now;
+        const textEl = badge.querySelector('.timer-text');
+        if (!textEl) return;
+
+        if (Number.isNaN(end) || diff <= 0) {
+          textEl.textContent = '00:00:00';
+          return;
+        }
+        const hrs = Math.floor(diff / (1000 * 60 * 60));
+        const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const secs = Math.floor((diff % (1000 * 60)) / 1000);
+        textEl.textContent =
+          String(hrs).padStart(2, '0') + ':' +
+          String(mins).padStart(2, '0') + ':' +
+          String(secs).padStart(2, '0');
+      });
+    }
+
+    updateTimers();
+    setInterval(updateTimers, 1000);
+  </script>
+
+</body>
+</html>

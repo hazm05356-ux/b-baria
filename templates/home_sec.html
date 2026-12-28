@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Home Section Settings — Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    html, body { background-color: #ffffff; }
+    #leftDrawer {
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #leftDrawer.open {
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <!-- Drawer Backdrop -->
+  <div id="drawerBackdrop" onclick="toggleLeftDrawer(false)" class="fixed inset-0 bg-black/30 z-40 hidden"></div>
+
+  <!-- Left 3-Dot Drawer -->
+  <aside id="leftDrawer" aria-label="Admin menu" class="fixed top-0 left-0 bottom-0 w-56 bg-[#ffffff] border-r border-neutral-200 z-50 p-4 flex flex-col justify-between">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-200 pb-3">
+        <span class="text-sm font-bold text-neutral-900">Menu</span>
+        <button type="button" onclick="toggleLeftDrawer(false)" aria-label="Close menu" class="w-7 h-7 rounded border border-neutral-300 flex items-center justify-center text-xs text-neutral-700 hover:bg-neutral-100 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1">
+        <a href="/dashboard" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-table-columns text-xs text-neutral-800"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-box text-xs text-neutral-800"></i>
+          <span>Products</span>
+        </a>
+        <a href="/admin/home-sec" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium bg-neutral-100 text-neutral-900 transition">
+          <i class="fa-solid fa-sliders text-xs text-neutral-800"></i>
+          <span>Homepage Control</span>
+        </a>
+        <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-store text-xs text-neutral-800"></i>
+          <span>View Store</span>
+        </a>
+      </nav>
+    </div>
+
+    <form action="/admin/logout" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="w-full py-2 px-3 rounded text-xs font-medium bg-neutral-900 text-white hover:bg-neutral-800 transition cursor-pointer flex items-center justify-center gap-2">
+        <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+        <span>Logout</span>
+      </button>
+    </form>
+  </aside>
+
+  <!-- Header -->
+  <header class="bg-[#ffffff] border-b border-neutral-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="toggleLeftDrawer(true)" aria-label="Open menu" class="w-8 h-8 rounded border border-neutral-300 bg-[#ffffff] hover:bg-neutral-100 flex items-center justify-center text-neutral-900 text-sm transition shrink-0 cursor-pointer">
+          <i class="fa-solid fa-ellipsis-vertical"></i>
+        </button>
+        <h1 class="text-sm sm:text-base font-bold text-neutral-900 truncate">Home Section Settings</h1>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-1.5 rounded bg-neutral-900 text-white hover:bg-neutral-800 transition">
+          View Store
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-6 space-y-6">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-4 py-2.5 rounded border text-xs sm:text-sm font-medium {{ 'bg-emerald-50 border-emerald-300 text-emerald-900' if category == 'success' else 'bg-red-50 border-red-300 text-red-900' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Brand DP / Logo -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Brand DP / Logo</h2>
+          <p class="text-xs text-neutral-500">Toggle whether the circular DP shows on the homepage.</p>
+        </div>
+        {% if brand_logo_url %}
+          <img id="dpPreviewImg" src="{{ brand_logo_url }}" alt="Current DP" class="w-12 h-12 rounded-full object-cover border border-neutral-300 shrink-0">
+        {% else %}
+          <div id="dpPreviewEmpty" class="w-12 h-12 rounded-full bg-neutral-100 border border-neutral-300 flex items-center justify-center text-xs text-neutral-400 shrink-0">
+            <i class="fa-solid fa-user"></i>
+          </div>
+        {% endif %}
+      </div>
+
+      <form action="/admin/settings/logo" method="POST" enctype="multipart/form-data" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-neutral-900 cursor-pointer">
+          <input
+            type="checkbox"
+            name="brand_logo_enabled"
+            value="1"
+            {% if brand_logo_enabled == '1' %}checked{% endif %}
+            class="rounded border-neutral-300 accent-neutral-900"
+          >
+          <span>Show DP on homepage</span>
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="logoFileInput"
+            type="file"
+            name="logo_file"
+            accept=".png,.jpg,.jpeg,.webp,.gif,image/*"
+            class="flex-1 text-xs border border-neutral-300 rounded-lg px-3 py-2 bg-white"
+          >
+          <button type="submit" class="px-4 py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition shrink-0 cursor-pointer">
+            Save DP
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Round Category Icons (Only categories with in-stock active products) -->
+    {% set ns_cat = namespace(visible=[]) %}
+    {% for cat in categories or [] %}
+      {% set stock_cnt = cat.in_stock_count if cat.in_stock_count is defined and cat.in_stock_count is not none else none %}
+      {% set prod_cnt = cat.product_count if cat.product_count is defined and cat.product_count is not none else none %}
+      {% set has_stock_flag = cat.has_stock if cat.has_stock is defined and cat.has_stock is not none else none %}
+      {% set is_in_stock = (stock_cnt > 0) if stock_cnt is not none else ((has_stock_flag) if has_stock_flag is not none else ((prod_cnt > 0) if prod_cnt is not none else true)) %}
+      {% if is_in_stock %}
+        {% set ns_cat.visible = ns_cat.visible + [cat] %}
+      {% endif %}
+    {% endfor %}
+
+    {% if ns_cat.visible %}
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Category Round Icons</h2>
+        <p class="text-xs text-neutral-500">Showing only categories that currently have stock. Delete removes stale categories.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% for cat in ns_cat.visible %}
+        <div class="p-3 rounded-lg border border-neutral-200 bg-neutral-50 space-y-2.5">
+          <form id="catIconForm_{{ loop.index }}" action="/admin/settings/categories/image" method="POST" enctype="multipart/form-data" class="space-y-2.5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="category_name" value="{{ cat.name }}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                {% if cat.image_url %}
+                  <img src="{{ cat.image_url }}" alt="{{ cat.name }}" class="w-11 h-11 rounded-full object-cover border border-neutral-300 shrink-0">
+                {% else %}
+                  <div class="w-11 h-11 rounded-full bg-neutral-200 text-neutral-500 flex items-center justify-center text-xs shrink-0">
+                    <i class="fa-solid fa-layer-group"></i>
+                  </div>
+                {% endif %}
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-semibold text-neutral-900 truncate">{{ cat.name }}</p>
+                  <p class="text-[11px] text-neutral-500 truncate">
+                    {{ 'Icon set' if cat.image_url else 'No icon set' }}
+                    {% if cat.in_stock_count is defined and cat.in_stock_count is not none %} · Stock: {{ cat.in_stock_count }}{% endif %}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <input
+              type="file"
+              name="category_file"
+              accept=".png,.jpg,.jpeg,.webp,.gif,image/*"
+              required
+              class="w-full text-xs border border-neutral-300 rounded px-2 py-1 bg-white"
+            >
+          </form>
+
+          <div class="flex items-center gap-2">
+            <button type="submit" form="catIconForm_{{ loop.index }}" class="flex-1 py-1.5 rounded bg-neutral-900 text-white text-xs font-medium hover:bg-neutral-800 transition cursor-pointer">
+              Save Icon
+            </button>
+            <form action="/admin/settings/categories/delete" method="POST" onsubmit="return confirm('Delete category {{ cat.name | e }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="category_name" value="{{ cat.name }}">
+              <button type="submit" class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition cursor-pointer">
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Homepage Banner -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Homepage Banner</h2>
+          <p class="text-xs text-neutral-500">Upload a banner photo; preview appears inside the box below.</p>
+        </div>
+        <div class="w-32 sm:w-40 aspect-[16/9] rounded-lg border border-neutral-300 bg-neutral-100 overflow-hidden shrink-0 flex items-center justify-center">
+          {% if hero_banner_url %}
+            <img id="bannerMiniPreview" src="{{ hero_banner_url }}" alt="Banner preview" class="w-full h-full object-cover">
+          {% else %}
+            <img id="bannerMiniPreview" src="" alt="Banner preview" class="hidden w-full h-full object-cover">
+            <span id="bannerMiniEmpty" class="text-[11px] text-neutral-400">No banner</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <form action="/admin/settings/appearance" method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row gap-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input
+          id="bannerFileInput"
+          type="file"
+          name="banner_file"
+          accept=".png,.jpg,.jpeg,.webp,.gif,image/*"
+          required
+          class="flex-1 text-xs border border-neutral-300 rounded-lg px-3 py-2 bg-white"
+        >
+        <button type="submit" class="px-4 py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition shrink-0 cursor-pointer">
+          Save Banner
+        </button>
+      </form>
+    </section>
+
+    <!-- Store Info & Footer -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Store Info &amp; Footer</h2>
+        <p class="text-xs text-neutral-500">Controls footer contact details, copyright name, footer note, and social icons.</p>
+      </div>
+
+      <form action="/admin/settings/store-info" method="POST" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Store Name</label>
+            <input type="text" name="store_name" value="{{ store_name or '' }}" placeholder="Pitchline" class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Phone</label>
+            <input type="text" name="store_phone" value="{{ store_phone or '' }}" placeholder="+880 1XXX-XXXXXX" class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Email</label>
+            <input type="email" name="store_email" value="{{ store_email or '' }}" placeholder="support@yourdomain.com" class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Address</label>
+            <input type="text" name="store_address" value="{{ store_address or '' }}" placeholder="Dhaka, Bangladesh" class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1">Footer Note</label>
+          <input type="text" name="footer_note" value="{{ footer_note or '' }}" placeholder="Secure Order & Delivery" class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white">
+        </div>
+
+        <div class="pt-3 border-t border-neutral-200 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-800">Footer Social Icons</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 rounded-lg border border-neutral-200 space-y-2">
+              <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 cursor-pointer">
+                <input type="checkbox" name="social_fb_enabled" value="1" {% if social_fb_enabled == '1' %}checked{% endif %} class="accent-neutral-900">
+                <i class="fa-brands fa-facebook"></i>
+                <span>Facebook</span>
+              </label>
+              <input type="url" name="social_fb_url" value="{{ social_fb_url or '' }}" placeholder="https://facebook.com/yourpage" class="w-full text-xs border border-neutral-300 rounded px-2.5 py-1.5 bg-white">
+            </div>
+
+            <div class="p-3 rounded-lg border border-neutral-200 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 cursor-pointer">
+                  <input type="checkbox" name="social_wa_enabled" value="1" {% if social_wa_enabled == '1' %}checked{% endif %} class="accent-neutral-900">
+                  <i class="fa-brands fa-whatsapp"></i>
+                  <span>WhatsApp</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 cursor-pointer">
+                  <input type="checkbox" name="social_wa_float_enabled" value="1" {% if social_wa_float_enabled == '1' %}checked{% endif %} class="accent-emerald-700">
+                  <span>Floating Button</span>
+                </label>
+              </div>
+              <input type="text" name="social_wa_url" value="{{ social_wa_url or '' }}" placeholder="https://wa.me/8801XXXXXXXXX or 01XXXXXXXXX" class="w-full text-xs border border-neutral-300 rounded px-2.5 py-1.5 bg-white">
+            </div>
+
+            <div class="p-3 rounded-lg border border-neutral-200 space-y-2">
+              <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 cursor-pointer">
+                <input type="checkbox" name="social_ig_enabled" value="1" {% if social_ig_enabled == '1' %}checked{% endif %} class="accent-neutral-900">
+                <i class="fa-brands fa-instagram"></i>
+                <span>Instagram</span>
+              </label>
+              <input type="url" name="social_ig_url" value="{{ social_ig_url or '' }}" placeholder="https://instagram.com/yourpage" class="w-full text-xs border border-neutral-300 rounded px-2.5 py-1.5 bg-white">
+            </div>
+
+            <div class="p-3 rounded-lg border border-neutral-200 space-y-2">
+              <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 cursor-pointer">
+                <input type="checkbox" name="social_yt_enabled" value="1" {% if social_yt_enabled == '1' %}checked{% endif %} class="accent-neutral-900">
+                <i class="fa-brands fa-youtube"></i>
+                <span>YouTube</span>
+              </label>
+              <input type="url" name="social_yt_url" value="{{ social_yt_url or '' }}" placeholder="https://youtube.com/@yourchannel" class="w-full text-xs border border-neutral-300 rounded px-2.5 py-1.5 bg-white">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="px-5 py-2.5 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition cursor-pointer">
+          Save Store Info &amp; Socials
+        </button>
+      </form>
+    </section>
+
+    <!-- Custom Policies -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-900">Custom Policies (Any Title)</h2>
+        <p class="text-xs text-neutral-500">Add, edit, toggle, or delete any policy name you want. Enabled items appear in the footer and 3-dot menu modal.</p>
+      </div>
+
+      <form action="/admin/settings/policies/save" method="POST" class="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50 space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-neutral-700 mb-1">New Policy Title</label>
+            <input
+              type="text"
+              name="title"
+              required
+              placeholder="e.g. আমাদের নিয়ম / Exchange Info / Warranty"
+              class="w-full text-xs sm:text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white"
+            >
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 sm:mt-5 cursor-pointer">
+            <input type="checkbox" name="enabled" value="1" checked class="accent-neutral-900">
+            <span>Show on storefront</span>
+          </label>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Policy Content</label>
+          <textarea
+            name="content"
+            rows="3"
+            placeholder="Write whatever rules or details you want..."
+            class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2 bg-white"
+          ></textarea>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition cursor-pointer">
+          Add Policy
+        </button>
+      </form>
+
+      {% if policies %}
+      <div class="space-y-3 pt-2 border-t border-neutral-100">
+        {% for pol in policies %}
+        <div class="p-3.5 rounded-lg border border-neutral-200 bg-white space-y-2.5">
+          <form id="policyForm_{{ pol.id }}" action="/admin/settings/policies/save" method="POST" class="space-y-2.5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="policy_id" value="{{ pol.id }}">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <input
+                type="text"
+                name="title"
+                value="{{ pol.title }}"
+                required
+                class="flex-1 text-xs sm:text-sm font-semibold border border-neutral-300 rounded px-3 py-1.5 bg-white"
+              >
+              <label class="flex items-center gap-2 text-xs font-semibold text-neutral-900 cursor-pointer shrink-0">
+                <input type="checkbox" name="enabled" value="1" {% if pol.enabled %}checked{% endif %} class="accent-neutral-900">
+                <span>Enabled</span>
+              </label>
+            </div>
+            <textarea
+              name="content"
+              rows="3"
+              class="w-full text-xs border border-neutral-300 rounded px-3 py-2 bg-white"
+            >{{ pol.content }}</textarea>
+          </form>
+
+          <div class="flex items-center justify-between gap-2">
+            <button type="submit" form="policyForm_{{ pol.id }}" class="px-3.5 py-1.5 rounded bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 transition cursor-pointer">
+              Save Changes
+            </button>
+            <form action="/admin/settings/policies/delete" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="policy_id" value="{{ pol.id }}">
+              <button type="submit" class="px-3 py-1.5 rounded border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition cursor-pointer">
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+  </main>
+
+  <script>
+    function toggleLeftDrawer(open) {
+      const drawer = document.getElementById('leftDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('hidden', !open);
+    }
+
+    let bannerObjectUrl = null;
+    const bannerInput = document.getElementById('bannerFileInput');
+    const bannerPreview = document.getElementById('bannerMiniPreview');
+    const bannerEmpty = document.getElementById('bannerMiniEmpty');
+    bannerInput?.addEventListener('change', () => {
+      const file = bannerInput.files?.[0];
+      if (!file || !bannerPreview) return;
+      if (bannerObjectUrl) URL.revokeObjectURL(bannerObjectUrl);
+      bannerObjectUrl = URL.createObjectURL(file);
+      bannerPreview.src = bannerObjectUrl;
+      bannerPreview.classList.remove('hidden');
+      bannerEmpty?.classList.add('hidden');
+    });
+
+    let dpObjectUrl = null;
+    const logoInput = document.getElementById('logoFileInput');
+    const dpPreview = document.getElementById('dpPreviewImg');
+    const dpEmpty = document.getElementById('dpPreviewEmpty');
+    logoInput?.addEventListener('change', () => {
+      const file = logoInput.files?.[0];
+      if (!file || !dpPreview) return;
+      if (dpObjectUrl) URL.revokeObjectURL(dpObjectUrl);
+      dpObjectUrl = URL.createObjectURL(file);
+      dpPreview.src = dpObjectUrl;
+      dpPreview.classList.remove('hidden');
+      dpEmpty?.classList.add('hidden');
+    });
+  </script>
+</body>
+</html>

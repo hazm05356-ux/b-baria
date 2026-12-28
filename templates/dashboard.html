@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+
+  <title>Dashboard — Store</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    html, body { background-color: #ffffff; }
+
+    #leftDrawer {
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #leftDrawer.open {
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <!-- Drawer Backdrop -->
+  <div id="drawerBackdrop" onclick="toggleLeftDrawer(false)" class="fixed inset-0 bg-black/30 z-40 hidden"></div>
+
+  <!-- Left 3-Dot Drawer (Matching admin.html) -->
+  <aside id="leftDrawer" aria-label="Admin menu" class="fixed top-0 left-0 bottom-0 w-56 bg-[#ffffff] border-r border-neutral-200 z-50 p-4 flex flex-col justify-between">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-200 pb-3">
+        <span class="text-sm font-bold text-neutral-900">Menu</span>
+        <button type="button" onclick="toggleLeftDrawer(false)" aria-label="Close menu" class="w-7 h-7 rounded border border-neutral-300 flex items-center justify-center text-xs text-neutral-700 hover:bg-neutral-100 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1">
+        <a href="/dashboard" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium bg-neutral-100 text-neutral-900 transition">
+          <i class="fa-solid fa-table-columns text-xs text-neutral-800"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-box text-xs text-neutral-800"></i>
+          <span>Products</span>
+        </a>
+        <a href="/admin/courier" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-truck-fast text-xs text-neutral-800"></i>
+          <span>Courier</span>
+        </a>
+        <a href="/admin/home-sec" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-sliders text-xs text-neutral-800"></i>
+          <span>Homepage Control</span>
+        </a>
+        <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-store text-xs text-neutral-800"></i>
+          <span>View Store</span>
+        </a>
+      </nav>
+    </div>
+
+    <form action="/admin/logout" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="w-full py-2 px-3 rounded text-xs font-medium bg-neutral-900 text-white hover:bg-neutral-800 transition cursor-pointer flex items-center justify-center gap-2">
+        <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+        <span>Logout</span>
+      </button>
+    </form>
+  </aside>
+
+  <!-- Header -->
+  <header class="bg-[#ffffff] border-b border-neutral-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="toggleLeftDrawer(true)" aria-label="Open menu" class="w-8 h-8 rounded border border-neutral-300 bg-[#ffffff] hover:bg-neutral-100 flex items-center justify-center text-neutral-900 text-sm transition shrink-0 cursor-pointer">
+          <i class="fa-solid fa-ellipsis-vertical"></i>
+        </button>
+        <span class="text-sm sm:text-base font-bold text-neutral-900 truncate">Dashboard</span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="/admin/courier"
+          class="px-2.5 py-1.5 text-xs font-medium border border-neutral-300 rounded text-neutral-800 hover:bg-neutral-100 transition flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-truck-fast text-[11px]"></i>
+          <span class="hidden sm:inline">Courier</span>
+        </a>
+        <button
+          type="button"
+          onclick="exportVisibleOrdersCSV()"
+          class="px-2.5 py-1.5 text-xs font-medium border border-neutral-300 rounded text-neutral-800 hover:bg-neutral-100 transition cursor-pointer flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-download text-[11px]"></i>
+          <span class="hidden sm:inline">Export CSV</span>
+        </button>
+        <a
+          href="/"
+          class="px-2.5 py-1.5 text-xs font-medium bg-neutral-900 text-white rounded hover:bg-neutral-800 transition"
+        >
+          Store
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-3 py-2 text-xs sm:text-sm rounded border border-neutral-300 bg-neutral-50 text-neutral-900">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Total Sell</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">৳{{ "{:,}".format(stats.total_sell) }}</p>
+      </div>
+
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Orders</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">{{ stats.total_orders }}</p>
+      </div>
+
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Delivered</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">{{ stats.delivered_orders }}</p>
+        <p class="text-[11px] font-mono text-neutral-500 truncate">৳{{ "{:,}".format(stats.delivered_sell) }}</p>
+      </div>
+
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Today Sell</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">৳{{ "{:,}".format(stats.today_sell) }}</p>
+      </div>
+
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Last 7 Days</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">৳{{ "{:,}".format(stats.last_7_days_sell) }}</p>
+      </div>
+
+      <div class="bg-[#ffffff] border border-neutral-200 rounded-lg p-3 sm:p-3.5 shadow-sm space-y-1">
+        <p class="text-[10px] sm:text-[11px] font-medium text-neutral-500 uppercase tracking-wide">Last 30 Days</p>
+        <p class="text-sm sm:text-lg font-bold font-mono text-neutral-900 truncate">৳{{ "{:,}".format(stats.last_30_days_sell) }}</p>
+      </div>
+    </section>
+
+    <!-- Orders Section -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl overflow-hidden shadow-sm">
+      <div class="px-3.5 sm:px-4 py-3 border-b border-neutral-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-neutral-900">Recent Orders</h1>
+            <span id="visibleOrderCount" class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-neutral-100 text-neutral-700">{{ orders|length }}</span>
+          </div>
+
+          <input
+            id="orderSearchInput"
+            type="search"
+            placeholder="Search #, phone, name, SKU, note..."
+            class="px-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900 w-44 sm:w-64"
+          >
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" id="statusFilterGroup">
+          {% for tab in ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] %}
+            <button
+              type="button"
+              data-status-filter="{{ tab }}"
+              class="status-tab shrink-0 px-2.5 py-1 text-[11px] font-medium rounded-lg border cursor-pointer transition {{ 'bg-neutral-900 text-white border-neutral-900' if tab == 'all' else 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-100' }}"
+            >
+              {{ tab|capitalize }}
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Mobile Card View -->
+      <div id="ordersMobileList" class="sm:hidden divide-y divide-neutral-200">
+        {% for order in orders %}
+        {% set st = (order.status or 'pending') | lower %}
+        {% set cust_obj = order['customer'] if (order is mapping and 'customer' in order) else order.customer %}
+        {% set raw_phone = (cust_obj.phone or '') | string %}
+        {% set wa_phone = ('88' ~ raw_phone) if raw_phone.startswith('01') else raw_phone %}
+        {% set raw_items = order['items'] if (order is mapping and 'items' in order) else [] %}
+        {% set order_items = raw_items if (raw_items is sequence and raw_items is not string and raw_items is not callable) else [] %}
+        {% set cust_note = (cust_obj['note'] if (cust_obj is mapping and 'note' in cust_obj) else '') %}
+        {% set order_note = (order['note'] if (order is mapping and 'note' in order and order['note']) else (order['order_note'] if (order is mapping and 'order_note' in order and order['order_note']) else (order['customer_note'] if (order is mapping and 'customer_note' in order and order['customer_note']) else cust_note))) | string | trim %}
+        {% set delivery_zone = ((order['delivery_zone'] if (order is mapping and 'delivery_zone' in order) else '') or '') | replace('_', ' ') | title %}
+        {% set delivery_charge = order['delivery_charge'] if (order is mapping and 'delivery_charge' in order) else none %}
+        {% set tracking_code = order['tracking_code'] if (order is mapping and 'tracking_code' in order) else '' %}
+        {% set courier_error = order['courier_error'] if (order is mapping and 'courier_error' in order) else '' %}
+        {% set ns = namespace(items_text='') %}
+        {% for it in order_items %}
+          {% set ns.items_text = ns.items_text ~ ' ' ~ (it.title or it.name or '') ~ ' ' ~ (it.sku or '') ~ ' ' ~ (it.category or '') ~ ' x' ~ (it.qty or 1) ~ ' ' ~ (it.selected_color or it.color or '') ~ ' ' ~ (it.selected_size or it.size or '') %}
+        {% endfor %}
+        <div
+          class="order-item p-3.5 space-y-2.5"
+          data-id="{{ order.id }}"
+          data-name="{{ cust_obj.name | e }}"
+          data-phone="{{ raw_phone | e }}"
+          data-address="{{ cust_obj.address | e }}"
+          data-items="{{ ns.items_text | trim | e }}"
+          data-note="{{ order_note | e }}"
+          data-total="{{ order.total }}"
+          data-status="{{ st }}"
+          data-search="{{ (order.id ~ ' ' ~ cust_obj.name ~ ' ' ~ raw_phone ~ ' ' ~ cust_obj.address ~ ' ' ~ ns.items_text ~ ' ' ~ order_note ~ ' ' ~ tracking_code) | lower }}"
+        >
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-sm text-neutral-900">#{{ order.id }}</span>
+              <span class="risk-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-mono font-bold rounded-full bg-neutral-100 text-neutral-600">Risk: --</span>
+              {% if order.created_at %}
+              <span class="text-[11px] font-mono text-neutral-400">{{ order.created_at }}</span>
+              {% endif %}
+            </div>
+            {% if st == 'delivered' %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-100 text-emerald-800 uppercase">{{ st }}</span>
+            {% elif st in ['cancelled', 'canceled', 'returned'] %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-red-100 text-red-700 uppercase">{{ st }}</span>
+            {% elif st in ['shipped', 'confirmed'] %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-neutral-900 text-white uppercase">{{ st }}</span>
+            {% else %}
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100 text-amber-800 uppercase">{{ st }}</span>
+            {% endif %}
+          </div>
+
+          <!-- Customer Info -->
+          <div class="text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-neutral-900">{{ cust_obj.name }}</span>
+              <span class="font-mono font-bold text-neutral-900">৳{{ "{:,}".format(order.total) }}</span>
+            </div>
+            <p class="text-neutral-600 leading-snug">{{ cust_obj.address }}</p>
+            <div class="flex items-center gap-2 pt-1 flex-wrap">
+              <button type="button" onclick="copyText('{{ raw_phone | e }}', this)" class="font-mono text-xs text-neutral-800 bg-neutral-100 px-2 py-1 rounded border border-neutral-200 cursor-pointer">
+                <i class="fa-regular fa-copy text-[10px] mr-1"></i>{{ raw_phone }}
+              </button>
+              <a href="tel:{{ raw_phone }}" class="px-2 py-1 rounded border border-neutral-300 text-neutral-800 text-[11px] font-medium">
+                <i class="fa-solid fa-phone text-[10px] mr-1"></i>Call
+              </a>
+              <a href="https://wa.me/{{ wa_phone }}" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 text-[11px] font-medium">
+                <i class="fa-brands fa-whatsapp text-[11px] mr-1"></i>WA
+              </a>
+            </div>
+          </div>
+
+          <!-- Ordered Products with Right-Side Thumbnail Box & Stock -->
+          <div class="bg-neutral-50 border border-neutral-200 rounded-lg p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+              <span>Products ({{ order_items|length }})</span>
+              {% if delivery_zone or delivery_charge is not none %}
+              <span class="font-mono text-neutral-600">
+                {{ delivery_zone }}{% if delivery_charge is not none %} · ৳{{ "{:,}".format(delivery_charge) }}{% endif %}
+              </span>
+              {% endif %}
+            </div>
+            {% if order_items %}
+              <ul class="space-y-1.5 text-xs">
+                {% for it in order_items %}
+                {% set it_title = it.title or it.name or 'Product' %}
+                {% set it_qty = it.qty or 1 %}
+                {% set it_color = it.selected_color or it.color or '' %}
+                {% set it_size = it.selected_size or it.size or '' %}
+                {% set it_sku = it.sku or '' %}
+                {% set it_cat = it.category or '' %}
+                {% set it_img = it.image_url or it.image or '' %}
+                {% set it_slug = it.slug or '' %}
+                {% set it_pid = it.product_id or it.id or '' %}
+                {% set it_url = ('/product/' ~ it_slug) if it_slug else (('/admin/products/' ~ it_pid ~ '/edit') if it_pid else '/admin') %}
+                {% set it_price = it.price if it.price is defined and it.price is not none else none %}
+                {% set it_stock = it.stock if (it.stock is defined and it.stock is not none) else (it.current_stock if (it.current_stock is defined and it.current_stock is not none) else none) %}
+                <li class="flex items-start justify-between gap-2.5 bg-white border border-neutral-200/90 rounded-lg p-2">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                      <a href="{{ it_url }}" class="font-semibold text-neutral-900 hover:underline leading-snug">{{ it_title }}</a>
+                      {% if it_price is not none %}
+                      <span class="font-mono text-[11px] font-semibold text-neutral-900 shrink-0">৳{{ "{:,}".format(it_price * it_qty) }}</span>
+                      {% endif %}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-neutral-600">
+                      <span class="px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-800 font-semibold">Qty: {{ it_qty }}</span>
+                      {% if it_sku %}<span>SKU: {{ it_sku }}</span>{% endif %}
+                      {% if it_cat %}<span>· {{ it_cat }}</span>{% endif %}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                      {% if it_color %}<span class="text-neutral-600">Color: {{ it_color }}</span>{% endif %}
+                      {% if it_size %}<span class="text-neutral-600">Size: {{ it_size }}</span>{% endif %}
+                      {% if it_stock is not none %}
+                        {% if it_stock <= 0 %}
+                          <span class="px-1.5 py-0.2 rounded bg-red-100 text-red-700 font-semibold">Stock: 0 (Out)</span>
+                        {% elif it_stock <= 3 %}
+                          <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-semibold">Stock: {{ it_stock }} left</span>
+                        {% else %}
+                          <span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Stock: {{ it_stock }}</span>
+                        {% endif %}
+                      {% else %}
+                        <span class="text-neutral-400">Stock: N/A</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                  <a href="{{ it_url }}" title="Open product" class="w-12 h-14 rounded-lg border border-neutral-200 bg-neutral-100 overflow-hidden shrink-0 flex items-center justify-center">
+                    {% if it_img %}
+                      <img src="{{ it_img }}" alt="{{ it_title }}" class="w-full h-full object-cover">
+                    {% else %}
+                      <i class="fa-solid fa-box text-neutral-400 text-sm"></i>
+                    {% endif %}
+                  </a>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-[11px] text-neutral-400">No item details saved.</p>
+            {% endif %}
+          </div>
+
+          <!-- Customer Note Structure -->
+          <div class="bg-amber-50/70 border border-amber-200/80 rounded-lg px-2.5 py-2 text-xs">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-amber-800 mb-0.5">Customer Note</p>
+            {% if order_note %}
+              <p class="text-neutral-800 whitespace-pre-line leading-snug">{{ order_note }}</p>
+            {% else %}
+              <p class="text-neutral-400 italic">No note provided</p>
+            {% endif %}
+          </div>
+
+          <!-- Courier Booking / Sync -->
+          {% if tracking_code %}
+            <div class="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] font-mono">
+              <span class="text-emerald-900 truncate">TRK: {{ tracking_code }}</span>
+              <form action="/admin/orders/{{ order.id }}/courier/sync" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="text-emerald-900 font-semibold hover:underline cursor-pointer">Sync</button>
+              </form>
+            </div>
+          {% else %}
+            <form action="/admin/orders/{{ order.id }}/courier/book" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="w-full py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-truck-fast text-[11px]"></i>
+                <span>Send to Courier</span>
+              </button>
+            </form>
+            {% if courier_error %}
+              <p class="text-[11px] text-red-600 leading-tight">Failed: {{ courier_error }}</p>
+            {% endif %}
+          {% endif %}
+
+          <form action="/admin/orders/{{ order.id }}/status" method="POST" class="order-status-form flex items-center gap-2 pt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <select name="status" class="flex-1 px-2.5 py-1.5 text-xs bg-[#ffffff] border border-neutral-300 rounded-lg">
+              {% for opt in ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] %}
+                <option value="{{ opt }}" {{ 'selected' if st == opt else '' }}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="px-3.5 py-1.5 text-xs font-medium bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 cursor-pointer">
+              Save
+            </button>
+          </form>
+        </div>
+        {% else %}
+        <div class="p-6 text-center text-xs text-neutral-500">No orders yet.</div>
+        {% endfor %}
+      </div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-left">
+          <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-700">
+            <tr>
+              <th class="p-3">#</th>
+              <th class="p-3">Customer &amp; Risk</th>
+              <th class="p-3">Products Ordered (Details, Stock &amp; Preview)</th>
+              <th class="p-3">Customer Note</th>
+              <th class="p-3">Total</th>
+              <th class="p-3">Status &amp; Courier</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTableBody">
+            {% for order in orders %}
+            {% set st = (order.status or 'pending') | lower %}
+            {% set cust_obj = order['customer'] if (order is mapping and 'customer' in order) else order.customer %}
+            {% set raw_phone = (cust_obj.phone or '') | string %}
+            {% set wa_phone = ('88' ~ raw_phone) if raw_phone.startswith('01') else raw_phone %}
+            {% set raw_items = order['items'] if (order is mapping and 'items' in order) else [] %}
+            {% set order_items = raw_items if (raw_items is sequence and raw_items is not string and raw_items is not callable) else [] %}
+            {% set cust_note = (cust_obj['note'] if (cust_obj is mapping and 'note' in cust_obj) else '') %}
+            {% set order_note = (order['note'] if (order is mapping and 'note' in order and order['note']) else (order['order_note'] if (order is mapping and 'order_note' in order and order['order_note']) else (order['customer_note'] if (order is mapping and 'customer_note' in order and order['customer_note']) else cust_note))) | string | trim %}
+            {% set delivery_zone = ((order['delivery_zone'] if (order is mapping and 'delivery_zone' in order) else '') or '') | replace('_', ' ') | title %}
+            {% set delivery_charge = order['delivery_charge'] if (order is mapping and 'delivery_charge' in order) else none %}
+            {% set tracking_code = order['tracking_code'] if (order is mapping and 'tracking_code' in order) else '' %}
+            {% set courier_error = order['courier_error'] if (order is mapping and 'courier_error' in order) else '' %}
+            {% set ns = namespace(items_text='') %}
+            {% for it in order_items %}
+              {% set ns.items_text = ns.items_text ~ ' ' ~ (it.title or it.name or '') ~ ' ' ~ (it.sku or '') ~ ' ' ~ (it.category or '') ~ ' x' ~ (it.qty or 1) ~ ' ' ~ (it.selected_color or it.color or '') ~ ' ' ~ (it.selected_size or it.size or '') %}
+            {% endfor %}
+            <tr
+              class="order-item border-b border-neutral-100 align-top"
+              data-id="{{ order.id }}"
+              data-name="{{ cust_obj.name | e }}"
+              data-phone="{{ raw_phone | e }}"
+              data-address="{{ cust_obj.address | e }}"
+              data-items="{{ ns.items_text | trim | e }}"
+              data-note="{{ order_note | e }}"
+              data-total="{{ order.total }}"
+              data-status="{{ st }}"
+              data-search="{{ (order.id ~ ' ' ~ cust_obj.name ~ ' ' ~ raw_phone ~ ' ' ~ cust_obj.address ~ ' ' ~ ns.items_text ~ ' ' ~ order_note ~ ' ' ~ tracking_code) | lower }}"
+            >
+              <td class="p-3 font-semibold font-mono whitespace-nowrap">
+                #{{ order.id }}
+                {% if order.created_at %}
+                <div class="text-[10px] font-normal text-neutral-400 mt-0.5">{{ order.created_at }}</div>
+                {% endif %}
+              </td>
+
+              <td class="p-3 space-y-1 min-w-[205px]">
+                <div class="flex items-center justify-between gap-1.5">
+                  <p class="font-semibold text-neutral-900">{{ cust_obj.name }}</p>
+                  <span class="risk-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-mono font-bold rounded-full bg-neutral-100 text-neutral-600 shrink-0">Risk: --</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="copyText('{{ raw_phone | e }}', this)" class="font-mono text-xs hover:underline cursor-pointer" title="Copy phone">
+                    {{ raw_phone }}
+                  </button>
+                  <a href="tel:{{ raw_phone }}" class="text-neutral-500 hover:text-neutral-900" title="Call"><i class="fa-solid fa-phone text-[11px]"></i></a>
+                  <a href="https://wa.me/{{ wa_phone }}" target="_blank" rel="noopener" class="text-emerald-600 hover:text-emerald-800" title="WhatsApp"><i class="fa-brands fa-whatsapp text-xs"></i></a>
+                </div>
+                <p class="text-xs text-neutral-600 leading-snug">{{ cust_obj.address }}</p>
+                {% if delivery_zone or delivery_charge is not none %}
+                <p class="text-[11px] font-mono text-neutral-500">
+                  {{ delivery_zone }}{% if delivery_charge is not none %} (৳{{ "{:,}".format(delivery_charge) }}){% endif %}
+                </p>
+                {% endif %}
+              </td>
+
+              <td class="p-3 min-w-[290px]">
+                {% if order_items %}
+                  <div class="space-y-1.5">
+                    {% for it in order_items %}
+                    {% set it_title = it.title or it.name or 'Product' %}
+                    {% set it_qty = it.qty or 1 %}
+                    {% set it_color = it.selected_color or it.color or '' %}
+                    {% set it_size = it.selected_size or it.size or '' %}
+                    {% set it_sku = it.sku or '' %}
+                    {% set it_cat = it.category or '' %}
+                    {% set it_img = it.image_url or it.image or '' %}
+                    {% set it_slug = it.slug or '' %}
+                    {% set it_pid = it.product_id or it.id or '' %}
+                    {% set it_url = ('/product/' ~ it_slug) if it_slug else (('/admin/products/' ~ it_pid ~ '/edit') if it_pid else '/admin') %}
+                    {% set it_price = it.price if it.price is defined and it.price is not none else none %}
+                    {% set it_stock = it.stock if (it.stock is defined and it.stock is not none) else (it.current_stock if (it.current_stock is defined and it.current_stock is not none) else none) %}
+                    <div class="flex items-start justify-between gap-2.5 bg-neutral-50 border border-neutral-200 rounded-lg p-2 text-xs">
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-start justify-between gap-2">
+                          <a href="{{ it_url }}" class="font-semibold text-neutral-900 hover:underline leading-snug">{{ it_title }}</a>
+                          {% if it_price is not none %}
+                          <span class="font-mono text-[11px] font-semibold text-neutral-900 shrink-0">৳{{ "{:,}".format(it_price * it_qty) }}</span>
+                          {% endif %}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-neutral-600">
+                          <span class="px-1.5 py-0.5 rounded bg-white border border-neutral-200 text-neutral-900 font-semibold">×{{ it_qty }}</span>
+                          {% if it_sku %}<span>SKU: {{ it_sku }}</span>{% endif %}
+                          {% if it_cat %}<span>· {{ it_cat }}</span>{% endif %}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                          {% if it_color %}<span class="text-neutral-600">Color: {{ it_color }}</span>{% endif %}
+                          {% if it_size %}<span class="text-neutral-600">Size: {{ it_size }}</span>{% endif %}
+                          {% if it_stock is not none %}
+                            {% if it_stock <= 0 %}
+                              <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Stock: 0 (Out)</span>
+                            {% elif it_stock <= 3 %}
+                              <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Stock: {{ it_stock }} left</span>
+                            {% else %}
+                              <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Stock: {{ it_stock }}</span>
+                            {% endif %}
+                          {% else %}
+                            <span class="text-neutral-400">Stock: N/A</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                      <a href="{{ it_url }}" title="Open product" class="w-12 h-14 rounded-lg border border-neutral-200 bg-white overflow-hidden shrink-0 flex items-center justify-center hover:border-neutral-900 transition">
+                        {% if it_img %}
+                          <img src="{{ it_img }}" alt="{{ it_title }}" class="w-full h-full object-cover">
+                        {% else %}
+                          <i class="fa-solid fa-box text-neutral-400 text-sm"></i>
+                        {% endif %}
+                      </a>
+                    </div>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="text-xs text-neutral-400">No items</span>
+                {% endif %}
+              </td>
+
+              <td class="p-3 min-w-[165px] max-w-[230px]">
+                {% if order_note %}
+                  <div class="bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-2 text-xs text-neutral-800 whitespace-pre-line leading-snug">
+                    {{ order_note }}
+                  </div>
+                {% else %}
+                  <span class="text-xs text-neutral-400 italic">—</span>
+                {% endif %}
+              </td>
+
+              <td class="p-3 font-semibold font-mono whitespace-nowrap">৳{{ "{:,}".format(order.total) }}</td>
+
+              <td class="p-3 min-w-[190px] space-y-2">
+                <div>
+                  {% if st == 'delivered' %}
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800 uppercase">{{ st }}</span>
+                  {% elif st in ['cancelled', 'canceled', 'returned'] %}
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-red-100 text-red-700 uppercase">{{ st }}</span>
+                  {% elif st in ['shipped', 'confirmed'] %}
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-neutral-900 text-white uppercase">{{ st }}</span>
+                  {% else %}
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800 uppercase">{{ st }}</span>
+                  {% endif %}
+                </div>
+
+                <form action="/admin/orders/{{ order.id }}/status" method="POST" class="order-status-form flex items-center gap-1.5">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <select name="status" class="px-2 py-1 text-xs bg-[#ffffff] border border-neutral-300 rounded">
+                    {% for opt in ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] %}
+                      <option value="{{ opt }}" {{ 'selected' if st == opt else '' }}>{{ opt }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="px-2.5 py-1 text-xs bg-neutral-900 text-white rounded hover:bg-neutral-800 cursor-pointer">
+                    Save
+                  </button>
+                </form>
+
+                {% if tracking_code %}
+                  <div class="flex items-center justify-between gap-1.5 bg-emerald-50 border border-emerald-200 rounded px-2 py-1 text-[10px] font-mono">
+                    <span class="text-emerald-800 truncate">TRK: {{ tracking_code }}</span>
+                    <form action="/admin/orders/{{ order.id }}/courier/sync" method="POST">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="text-emerald-900 font-semibold hover:underline cursor-pointer">Sync</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <form action="/admin/orders/{{ order.id }}/courier/book" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="w-full py-1 text-[11px] font-semibold bg-emerald-700 text-white rounded hover:bg-emerald-800 cursor-pointer">
+                      Send to Courier
+                    </button>
+                  </form>
+                  {% if courier_error %}
+                    <p class="text-[10px] text-red-600 leading-tight">Failed: {{ courier_error }}</p>
+                  {% endif %}
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="p-4 text-center text-neutral-500">No orders yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-[#ffffff] border-t border-neutral-200 mt-auto">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-4 text-xs text-neutral-500">
+      &copy; 2026 Store. All rights reserved.
+    </div>
+  </footer>
+
+  <script>
+    function toggleLeftDrawer(open) {
+      const drawer = document.getElementById('leftDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('hidden', !open);
+    }
+
+    function copyText(text, btn) {
+      if (!text || !navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(() => {
+        if (!btn) return;
+        const old = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check text-[10px] mr-1"></i>Copied';
+        setTimeout(() => { btn.innerHTML = old; }, 1200);
+      }).catch(() => {});
+    }
+
+    (() => {
+      let activeStatus = 'all';
+      const searchInput = document.getElementById('orderSearchInput');
+      const countEl = document.getElementById('visibleOrderCount');
+      const items = Array.from(document.querySelectorAll('.order-item'));
+      const tabs = Array.from(document.querySelectorAll('.status-tab'));
+
+      // Customer Risk / Fake Order Score (phone-based DB history heuristic)
+      const phoneStats = new Map();
+      const seenOrders = new Set();
+      items.forEach((el) => {
+        const oid = el.dataset.id || '';
+        const key = `${oid}-${el.closest('#ordersMobileList') ? 'm' : 'd'}`;
+        if (seenOrders.has(key)) return;
+        seenOrders.add(key);
+        const phone = (el.dataset.phone || '').replace(/\D/g, '');
+        const st = (el.dataset.status || '').toLowerCase();
+        if (!phone) return;
+        if (!phoneStats.has(phone)) phoneStats.set(phone, { total: 0, delivered: 0, cancelled: 0 });
+        const rec = phoneStats.get(phone);
+        rec.total += 1;
+        if (st === 'delivered') rec.delivered += 1;
+        if (st === 'cancelled' || st === 'canceled' || st === 'returned') rec.cancelled += 1;
+      });
+
+      items.forEach((el) => {
+        const badge = el.querySelector('.risk-badge');
+        if (!badge) return;
+        const phone = (el.dataset.phone || '').replace(/\D/g, '');
+        const addr = (el.dataset.address || '').trim();
+        const rec = phoneStats.get(phone) || { total: 1, delivered: 0, cancelled: 0 };
+
+        let score = 20;
+        if (rec.delivered > 0) score -= Math.min(15, rec.delivered * 10);
+        if (rec.cancelled > 0) score += Math.min(55, rec.cancelled * 30);
+        if (rec.total >= 3 && rec.delivered === 0) score += 20;
+        if (addr.length < 10) score += 15;
+        if (!/^01[3-9]\d{8}$/.test(phone.replace(/^88/, ''))) score += 20;
+        score = Math.max(0, Math.min(100, score));
+
+        let pillClass = 'bg-emerald-500 text-white ring-2 ring-emerald-200';
+        let dotClass = 'bg-white';
+        let label = 'Low';
+
+        if (score >= 65) {
+          pillClass = 'bg-red-600 text-white ring-2 ring-red-200';
+          label = 'High';
+        } else if (score >= 35) {
+          pillClass = 'bg-amber-400 text-neutral-950 ring-2 ring-amber-200';
+          dotClass = 'bg-neutral-950';
+          label = 'Med';
+        }
+
+        badge.className = `risk-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-mono font-bold rounded-full shrink-0 ${pillClass}`;
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass}"></span><span>${label} ${score}%</span>`;
+        badge.title = `History: ${rec.delivered} delivered, ${rec.cancelled} cancelled / ${rec.total} orders`;
+      });
+
+      function applyFilters() {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        const visibleIds = new Set();
+
+        items.forEach((el) => {
+          const st = el.dataset.status || '';
+          const hay = el.dataset.search || '';
+          const okStatus = activeStatus === 'all' || st === activeStatus;
+          const okQuery = !q || hay.includes(q);
+          const show = okStatus && okQuery;
+          el.classList.toggle('hidden', !show);
+          if (show && el.dataset.id) visibleIds.add(el.dataset.id);
+        });
+
+        if (countEl) countEl.textContent = String(visibleIds.size);
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeStatus = tab.dataset.statusFilter || 'all';
+          tabs.forEach((t) => {
+            const selected = t === tab;
+            t.className = `status-tab shrink-0 px-2.5 py-1 text-[11px] font-medium rounded-lg border cursor-pointer transition ${
+              selected
+                ? 'bg-neutral-900 text-white border-neutral-900'
+                : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-100'
+            }`;
+          });
+          applyFilters();
+        });
+      });
+
+      searchInput?.addEventListener('input', applyFilters);
+
+      document.querySelectorAll('.order-status-form').forEach((form) => {
+        form.addEventListener('submit', (e) => {
+          const sel = form.querySelector('select[name="status"]');
+          const btn = form.querySelector('button[type="submit"]');
+          if (sel && sel.value === 'cancelled') {
+            if (!window.confirm('Are you sure you want to cancel this order?')) {
+              e.preventDefault();
+              return;
+            }
+          }
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+          }
+        });
+      });
+
+      window.exportVisibleOrdersCSV = () => {
+        const seen = new Set();
+        const rows = [['Order ID', 'Customer', 'Phone', 'Address', 'Products', 'Note', 'Total', 'Status']];
+        items.forEach((el) => {
+          if (el.classList.contains('hidden')) return;
+          const id = el.dataset.id || '';
+          if (seen.has(id)) return;
+          seen.add(id);
+          rows.push([
+            id,
+            el.dataset.name || '',
+            el.dataset.phone || '',
+            el.dataset.address || '',
+            el.dataset.items || '',
+            el.dataset.note || '',
+            el.dataset.total || '',
+            el.dataset.status || '',
+          ]);
+        });
+        const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `orders-${activeStatus}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+    })();
+  </script>
+
+</body>
+</html>

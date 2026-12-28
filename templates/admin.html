@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+
+  <title>Admin — Store</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    html, body { background-color: #ffffff; }
+
+    #leftDrawer {
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #leftDrawer.open {
+      transform: translateX(0);
+    }
+
+    @keyframes miniCardPop {
+      0% { opacity: 0; transform: scale(0.85) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .mini-card {
+      animation: miniCardPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .locked-field:disabled,
+    .locked-field[disabled] {
+      background-color: #f5f5f5;
+      color: #a3a3a3;
+      border-color: #e5e5e5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <div id="drawerBackdrop" onclick="toggleLeftDrawer(false)" class="fixed inset-0 bg-black/30 z-40 hidden"></div>
+
+  <!-- Left 3-Dot Drawer -->
+  <aside id="leftDrawer" aria-label="Admin menu" class="fixed top-0 left-0 bottom-0 w-56 bg-[#ffffff] border-r border-neutral-200 z-50 p-4 flex flex-col justify-between">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-200 pb-3">
+        <span class="text-sm font-bold text-neutral-900">Menu</span>
+        <button type="button" onclick="toggleLeftDrawer(false)" aria-label="Close menu" class="w-7 h-7 rounded border border-neutral-300 flex items-center justify-center text-xs text-neutral-700 hover:bg-neutral-100 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1">
+        <a href="/dashboard" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-table-columns text-xs text-neutral-800"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium bg-neutral-100 text-neutral-900 transition">
+          <i class="fa-solid fa-box text-xs text-neutral-800"></i>
+          <span>Products</span>
+        </a>
+        <a href="/admin/courier" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-truck-fast text-xs text-neutral-800"></i>
+          <span>Courier</span>
+        </a>
+        <a href="/admin/home-sec" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-sliders text-xs text-neutral-800"></i>
+          <span>Homepage Control</span>
+        </a>
+        <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded text-xs sm:text-sm font-medium text-neutral-900 hover:bg-neutral-100 transition">
+          <i class="fa-solid fa-store text-xs text-neutral-800"></i>
+          <span>View Store</span>
+        </a>
+      </nav>
+    </div>
+
+    <form action="/admin/logout" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="w-full py-2 px-3 rounded text-xs font-medium bg-neutral-900 text-white hover:bg-neutral-800 transition cursor-pointer flex items-center justify-center gap-2">
+        <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+        <span>Logout</span>
+      </button>
+    </form>
+  </aside>
+
+  <header class="bg-[#ffffff] border-b border-neutral-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="toggleLeftDrawer(true)" aria-label="Open menu" class="w-8 h-8 rounded border border-neutral-300 bg-[#ffffff] hover:bg-neutral-100 flex items-center justify-center text-neutral-900 text-sm transition shrink-0 cursor-pointer">
+          <i class="fa-solid fa-ellipsis-vertical"></i>
+        </button>
+
+        <a href="/" aria-label="Store Home" class="shrink-0 flex items-center">
+          <img src="{{ brand_logo_url or 'https://via.placeholder.com/80x80/171717/ffffff?text=LOGO' }}" alt="Store Logo" class="w-9 h-9 rounded-full object-cover border border-neutral-300">
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/" class="px-2.5 py-1.5 text-xs font-medium border border-neutral-300 rounded text-neutral-800 hover:bg-neutral-100 transition">Store</a>
+        <form action="/admin/logout" method="POST" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="px-2.5 py-1.5 text-xs font-medium bg-neutral-900 text-white rounded hover:bg-neutral-800 transition cursor-pointer">Logout</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-5 space-y-6">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-3 py-2 text-xs sm:text-sm rounded border border-neutral-300 bg-neutral-50 text-neutral-900">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form id="addProductForm" action="/admin/products/add" method="POST" enctype="multipart/form-data" class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 space-y-4 shadow-sm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" id="discountPercentHidden" name="discount_percent" value="">
+      <input type="hidden" id="countdownEndHidden" name="countdown_end" value="">
+      <input type="hidden" id="colorsHidden" name="colors" value="">
+      <input type="hidden" id="sizesHidden" name="sizes" value="">
+
+      <div class="border-b border-neutral-200 pb-2.5 flex items-center justify-between">
+        <h1 class="text-sm sm:text-base font-bold text-neutral-900">Add Product</h1>
+        <span class="text-[11px] text-neutral-500">Tick to unlock</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-neutral-700 mb-1">Product Name <span class="text-red-600">*</span></label>
+          <input type="text" name="title" required placeholder="Enter product name" class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+        </div>
+
+        <div>
+          <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+            <input type="checkbox" data-unlock="catInput" class="js-unlock rounded border-neutral-300">
+            <span>Category</span>
+          </label>
+          <input id="catInput" type="text" name="category" disabled placeholder="Enter category" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-neutral-700 mb-1">Description <span class="text-red-600">*</span></label>
+        <textarea name="description" rows="3" required placeholder="Write product description..." class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900"></textarea>
+      </div>
+
+      <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3.5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-semibold text-neutral-900">Options &amp; Specifications</span>
+          <span class="text-[11px] text-neutral-500">Tick to unlock</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="space-y-2">
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 cursor-pointer">
+              <input type="checkbox" data-tag-group="colors" class="js-tag-toggle rounded border-neutral-300">
+              <span>Colors</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-tag-input="colors"
+                disabled
+                placeholder="Add option"
+                class="locked-field flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900"
+              >
+              <button
+                type="button"
+                data-tag-add="colors"
+                disabled
+                aria-label="Add color option"
+                class="locked-field w-9 h-9 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0 hover:bg-neutral-800 transition cursor-pointer"
+              >
+                <i class="fa-solid fa-plus text-xs"></i>
+              </button>
+            </div>
+            <div data-tag-list="colors" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 cursor-pointer">
+              <input type="checkbox" data-tag-group="sizes" class="js-tag-toggle rounded border-neutral-300">
+              <span>Sizes</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-tag-input="sizes"
+                disabled
+                placeholder="Add option"
+                class="locked-field flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900"
+              >
+              <button
+                type="button"
+                data-tag-add="sizes"
+                disabled
+                aria-label="Add size option"
+                class="locked-field w-9 h-9 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0 hover:bg-neutral-800 transition cursor-pointer"
+              >
+                <i class="fa-solid fa-plus text-xs"></i>
+              </button>
+            </div>
+            <div data-tag-list="sizes" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="materialInput" class="js-unlock rounded border-neutral-300">
+              <span>Material</span>
+            </label>
+            <input id="materialInput" type="text" name="material" disabled placeholder="Enter material" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="skuInput" class="js-unlock rounded border-neutral-300">
+              <span>SKU / Code</span>
+            </label>
+            <input id="skuInput" type="text" name="sku" disabled placeholder="Enter code" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="specOneInput" class="js-unlock rounded border-neutral-300">
+              <span>Type</span>
+            </label>
+            <input id="specOneInput" type="text" name="sport_type" disabled placeholder="Enter type" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="specTwoInput" class="js-unlock rounded border-neutral-300">
+              <span>Weight / Spec</span>
+            </label>
+            <input id="specTwoInput" type="text" name="weight_spec" disabled placeholder="Enter weight or spec" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="specThreeInput" class="js-unlock rounded border-neutral-300">
+              <span>Finish / Build</span>
+            </label>
+            <input id="specThreeInput" type="text" name="sole_spec" disabled placeholder="Enter finish or build" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="specFourInput" class="js-unlock rounded border-neutral-300">
+              <span>Compatibility</span>
+            </label>
+            <input id="specFourInput" type="text" name="handedness" disabled placeholder="Enter compatibility" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-semibold text-neutral-900">Delivery Charge</span>
+          <label class="flex items-center gap-2 text-xs text-neutral-800 cursor-pointer">
+            <input type="checkbox" name="free_delivery" value="1" class="rounded border-neutral-300">
+            <span>Free Delivery</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="insideDhakaInput" class="js-unlock rounded border-neutral-300">
+              <span>Inside Dhaka (BDT)</span>
+            </label>
+            <input id="insideDhakaInput" type="number" name="delivery_inside_dhaka" min="0" disabled placeholder="0" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="flex items-center gap-1.5 text-xs font-medium text-neutral-700 mb-1 cursor-pointer">
+              <input type="checkbox" data-unlock="outsideDhakaInput" class="js-unlock rounded border-neutral-300">
+              <span>Outside Dhaka (BDT)</span>
+            </label>
+            <input id="outsideDhakaInput" type="number" name="delivery_outside_dhaka" min="0" disabled placeholder="0" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-xs sm:text-sm font-medium text-neutral-900 cursor-pointer">
+            <input id="discountToggle" type="checkbox" name="discount_enabled" value="1" onchange="syncDiscountState()" class="rounded border-neutral-300">
+            <span>Enable Discount</span>
+          </label>
+          <span id="discountPercentBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded bg-neutral-200 text-neutral-700">0% OFF</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-neutral-700 mb-1">Selling Price (BDT) <span class="text-red-600">*</span></label>
+            <input id="sellingPriceInput" type="number" name="selling_price" min="1" required placeholder="0" oninput="calcDiscount()" class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-neutral-700 mb-1">Discount Price (BDT)</label>
+            <input id="discountPriceInput" type="number" name="discount_price" min="1" disabled placeholder="0" oninput="calcDiscount()" class="locked-field w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+
+        <div id="timerDropZone" class="bg-[#ffffff] border border-dashed border-neutral-300 rounded-lg p-3 space-y-2 opacity-60">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-neutral-700">Discount Timer Hours</span>
+            <span id="timerHoursDisplay" class="font-mono font-semibold text-neutral-900">0 hr</span>
+          </div>
+          <input id="timerHoursSlider" type="range" min="0" max="72" value="0" disabled oninput="updateTimerFromSlider(this.value)" class="locked-field w-full accent-neutral-900 cursor-pointer">
+          <div class="flex justify-between text-[11px] text-neutral-400">
+            <span>0h (Off)</span><span>24h</span><span>48h</span><span>72h</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+        <div class="space-y-2.5 min-w-0">
+          <label class="block text-xs font-medium text-neutral-700">Product Pictures <span class="text-red-600">*</span></label>
+          <input id="productImagesInput" type="file" name="image_files" accept="image/*" multiple required onchange="renderSeparateMiniCards(this.files)" class="w-full text-xs text-neutral-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-neutral-300 file:text-xs file:font-medium file:bg-[#ffffff] file:text-neutral-900 hover:file:bg-neutral-100">
+          <div id="separateMiniCards" class="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-neutral-700 mb-1">Stock <span class="text-red-600">*</span></label>
+          <input type="number" name="stock" min="0" value="10" required class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+        </div>
+      </div>
+
+      <button id="publishBtn" type="submit" class="w-full py-2.5 bg-neutral-900 text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-neutral-800 transition cursor-pointer">
+        Publish Product
+      </button>
+    </form>
+
+    <!-- Products Section (Compact on Mobile + Edit Option) -->
+    <section class="bg-[#ffffff] border border-neutral-200 rounded-xl overflow-hidden shadow-sm">
+      <div class="px-3.5 sm:px-4 py-3 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm sm:text-base font-bold text-neutral-900">Products</h2>
+          <span id="productCountBadge" class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-neutral-100 text-neutral-700">{{ products|length }}</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="lowStockFilterBtn"
+            class="px-2.5 py-1.5 text-[11px] font-medium rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+          >
+            Low Stock
+          </button>
+          <input
+            id="productSearchInput"
+            type="search"
+            placeholder="Search product..."
+            class="px-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900 w-36 sm:w-48"
+          >
+        </div>
+      </div>
+
+      <!-- Mobile Compact List -->
+      <div id="productsMobileList" class="sm:hidden divide-y divide-neutral-200">
+        {% for product in products %}
+        {% set p_stock = product.stock if (product.stock is defined and product.stock is not none) else 10 %}
+        <div
+          class="prod-item px-3 py-2.5 flex items-center gap-2.5"
+          data-stock="{{ p_stock }}"
+          data-search="{{ (product.title ~ ' ' ~ (product.category or '') ~ ' ' ~ (product.sku or '')) | lower }}"
+        >
+          <img src="{{ product.image_url }}" alt="{{ product.title }}" class="w-11 h-11 object-cover border border-neutral-200 rounded-lg shrink-0 bg-neutral-50">
+          <div class="min-w-0 flex-1">
+            <a href="/product/{{ product.slug }}" class="block text-xs font-semibold text-neutral-900 truncate hover:underline">
+              {{ product.title }}
+            </a>
+            <div class="flex items-center gap-1.5 text-[11px] text-neutral-500 mt-0.5">
+              <span class="font-mono font-semibold text-neutral-900">৳{{ "{:,}".format(product.price) }}</span>
+              <span>•</span>
+              {% if p_stock <= 0 %}
+                <span class="text-red-600 font-semibold">Out</span>
+              {% elif p_stock <= 3 %}
+                <span class="text-amber-700 font-semibold">{{ p_stock }} left</span>
+              {% else %}
+                <span class="font-mono">{{ p_stock }}</span>
+              {% endif %}
+              {% if product.discount_enabled and product.discount_percent %}
+                <span class="px-1.5 py-0.2 bg-red-600 text-white rounded text-[10px] font-semibold">-{{ product.discount_percent }}%</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a
+              href="/admin/products/{{ product.id }}/edit"
+              class="px-2 py-1 text-[11px] font-medium border border-neutral-300 rounded-lg text-neutral-900 hover:bg-neutral-100"
+            >
+              Edit
+            </a>
+            <form action="/admin/products/{{ product.id }}/delete" method="POST" class="inline" onsubmit="return confirm('Delete this product?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="px-2 py-1 text-[11px] border border-red-200 text-red-700 rounded-lg hover:bg-red-50 cursor-pointer">Del</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="p-5 text-center text-xs text-neutral-500">No products yet.</div>
+        {% endfor %}
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-left">
+          <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-700">
+            <tr>
+              <th class="p-3">Image</th>
+              <th class="p-3">Title</th>
+              <th class="p-3">Category</th>
+              <th class="p-3">Stock</th>
+              <th class="p-3">Price</th>
+              <th class="p-3">Discount</th>
+              <th class="p-3">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in products %}
+            {% set p_stock = product.stock if (product.stock is defined and product.stock is not none) else 10 %}
+            <tr
+              class="prod-item border-b border-neutral-100"
+              data-stock="{{ p_stock }}"
+              data-search="{{ (product.title ~ ' ' ~ (product.category or '') ~ ' ' ~ (product.sku or '')) | lower }}"
+            >
+              <td class="p-3">
+                <img src="{{ product.image_url }}" alt="{{ product.title }}" class="w-10 h-12 object-contain border border-neutral-200 rounded p-0.5 bg-[#ffffff]">
+              </td>
+              <td class="p-3 font-medium">
+                <a href="/product/{{ product.slug }}" class="hover:underline">{{ product.title }}</a>
+              </td>
+              <td class="p-3 text-neutral-600">{{ product.category or '-' }}</td>
+              <td class="p-3 font-mono text-xs">
+                {% if p_stock <= 0 %}
+                  <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Out</span>
+                {% elif p_stock <= 3 %}
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">{{ p_stock }}</span>
+                {% else %}
+                  {{ p_stock }}
+                {% endif %}
+              </td>
+              <td class="p-3 font-mono font-semibold">৳{{ "{:,}".format(product.price) }}</td>
+              <td class="p-3">
+                {% if product.discount_enabled and product.discount_percent %}
+                  <span class="px-2 py-0.5 text-[11px] font-semibold bg-red-600 text-white rounded">-{{ product.discount_percent }}%</span>
+                {% else %}
+                  <span class="text-neutral-400">-</span>
+                {% endif %}
+              </td>
+              <td class="p-3">
+                <div class="flex items-center gap-1.5">
+                  <a href="/admin/products/{{ product.id }}/edit" class="px-2.5 py-1 text-xs border border-neutral-300 rounded hover:bg-neutral-100 transition">Edit</a>
+                  <form action="/admin/products/{{ product.id }}/delete" method="POST" class="inline" onsubmit="return confirm('Delete this product?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="px-2.5 py-1 text-xs border border-red-200 text-red-700 rounded hover:bg-red-50 transition cursor-pointer">Del</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="7" class="p-4 text-center text-neutral-500">No products yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-[#ffffff] border-t border-neutral-200 mt-auto">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-4 text-xs text-neutral-500">
+      &copy; 2026 Store. All rights reserved.
+    </div>
+  </footer>
+
+  <script>
+    function toggleLeftDrawer(open) {
+      const drawer = document.getElementById('leftDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('hidden', !open);
+    }
+
+    document.getElementById('addProductForm')?.addEventListener('submit', () => {
+      const btn = document.getElementById('publishBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Publishing...';
+      }
+    });
+
+    document.querySelectorAll('.js-unlock').forEach((chk) => {
+      const target = document.getElementById(chk.dataset.unlock);
+      if (!target) return;
+      const sync = () => {
+        target.disabled = !chk.checked;
+        if (!chk.checked) target.value = '';
+      };
+      chk.addEventListener('change', sync);
+      sync();
+    });
+
+    const tagState = { colors: [], sizes: [] };
+
+    function renderTagGroup(group) {
+      const list = document.querySelector(`[data-tag-list="${group}"]`);
+      const hidden = document.getElementById(group === 'colors' ? 'colorsHidden' : 'sizesHidden');
+      if (hidden) hidden.value = tagState[group].join(',');
+      if (!list) return;
+
+      list.innerHTML = '';
+      tagState[group].forEach((val, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-900 text-white text-xs font-medium';
+        const label = document.createElement('span');
+        label.textContent = val;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'text-neutral-300 hover:text-white cursor-pointer';
+        rm.innerHTML = '<i class="fa-solid fa-xmark text-[10px]"></i>';
+        rm.addEventListener('click', () => {
+          tagState[group].splice(idx, 1);
+          renderTagGroup(group);
+        });
+        chip.append(label, rm);
+        list.appendChild(chip);
+      });
+    }
+
+    document.querySelectorAll('.js-tag-toggle').forEach((chk) => {
+      const group = chk.dataset.tagGroup;
+      const input = document.querySelector(`[data-tag-input="${group}"]`);
+      const addBtn = document.querySelector(`[data-tag-add="${group}"]`);
+
+      const sync = () => {
+        const on = Boolean(chk.checked);
+        if (input) {
+          input.disabled = !on;
+          if (!on) input.value = '';
+        }
+        if (addBtn) addBtn.disabled = !on;
+        if (!on) {
+          tagState[group] = [];
+          renderTagGroup(group);
+        }
+      };
+
+      const addVal = () => {
+        if (!input || input.disabled) return;
+        const val = input.value.trim();
+        if (!val) return;
+        if (!tagState[group].includes(val)) {
+          tagState[group].push(val);
+          renderTagGroup(group);
+        }
+        input.value = '';
+        input.focus();
+      };
+
+      addBtn?.addEventListener('click', addVal);
+      input?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addVal();
+        }
+      });
+
+      chk.addEventListener('change', sync);
+      sync();
+    });
+
+    function syncDiscountState() {
+      const toggle = document.getElementById('discountToggle');
+      const discountInput = document.getElementById('discountPriceInput');
+      const slider = document.getElementById('timerHoursSlider');
+      const dropZone = document.getElementById('timerDropZone');
+      const badge = document.getElementById('discountPercentBadge');
+      const hiddenPct = document.getElementById('discountPercentHidden');
+      const hiddenEnd = document.getElementById('countdownEndHidden');
+      const display = document.getElementById('timerHoursDisplay');
+
+      const enabled = Boolean(toggle?.checked);
+      if (discountInput) {
+        discountInput.disabled = !enabled;
+        if (!enabled) discountInput.value = '';
+      }
+      if (slider) {
+        slider.disabled = !enabled;
+        if (!enabled) slider.value = '0';
+      }
+      if (dropZone) {
+        dropZone.classList.toggle('opacity-60', !enabled);
+      }
+      if (!enabled) {
+        if (badge) badge.textContent = '0% OFF';
+        if (hiddenPct) hiddenPct.value = '';
+        if (hiddenEnd) hiddenEnd.value = '';
+        if (display) display.textContent = '0 hr';
+      } else {
+        calcDiscount();
+      }
+    }
+
+    function renderSeparateMiniCards(fileList) {
+      const container = document.getElementById('separateMiniCards');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!fileList || fileList.length === 0) return;
+
+      Array.from(fileList)
+        .filter((file) => file.type.startsWith('image/'))
+        .forEach((file, index) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const miniCard = document.createElement('div');
+            miniCard.style.animationDelay = `${index * 70}ms`;
+            miniCard.className = 'mini-card bg-[#ffffff] border border-neutral-200 rounded-lg p-1.5 shadow-sm flex flex-col items-center justify-center aspect-square';
+            const img = document.createElement('img');
+            img.src = ev.target.result;
+            img.alt = 'Mini card preview';
+            img.className = 'w-full h-full object-contain rounded';
+            miniCard.appendChild(img);
+            container.appendChild(miniCard);
+          };
+          reader.readAsDataURL(file);
+        });
+    }
+
+    function calcDiscount() {
+      const toggle = document.getElementById('discountToggle');
+      const badge = document.getElementById('discountPercentBadge');
+      const hiddenInput = document.getElementById('discountPercentHidden');
+      if (!toggle?.checked) {
+        badge.textContent = '0% OFF';
+        hiddenInput.value = '';
+        return;
+      }
+
+      const selling = parseFloat(document.getElementById('sellingPriceInput').value) || 0;
+      const discounted = parseFloat(document.getElementById('discountPriceInput').value) || 0;
+
+      if (selling > 0 && discounted > 0 && discounted < selling) {
+        const pct = Math.round(((selling - discounted) / selling) * 100);
+        badge.textContent = pct + '% OFF';
+        hiddenInput.value = String(pct);
+      } else {
+        badge.textContent = '0% OFF';
+        hiddenInput.value = '';
+      }
+    }
+
+    function updateTimerFromSlider(hrsVal) {
+      const toggle = document.getElementById('discountToggle');
+      if (!toggle?.checked) return;
+      const hours = parseInt(hrsVal, 10) || 0;
+      const display = document.getElementById('timerHoursDisplay');
+      const hiddenEnd = document.getElementById('countdownEndHidden');
+      display.textContent = hours + ' hr';
+      hiddenEnd.value = hours > 0 ? new Date(Date.now() + hours * 3600 * 1000).toISOString() : '';
+    }
+
+    (() => {
+      const searchInput = document.getElementById('productSearchInput');
+      const lowBtn = document.getElementById('lowStockFilterBtn');
+      const badge = document.getElementById('productCountBadge');
+      const items = Array.from(document.querySelectorAll('.prod-item'));
+      let lowOnly = false;
+
+      function filterProducts() {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        let shown = 0;
+        items.forEach((el) => {
+          const stock = Number(el.dataset.stock ?? 10);
+          const hay = el.dataset.search || '';
+          const okLow = !lowOnly || stock <= 3;
+          const okQuery = !q || hay.includes(q);
+          const visible = okLow && okQuery;
+          el.classList.toggle('hidden', !visible);
+          if (visible) shown += 1;
+        });
+        if (badge) badge.textContent = String(shown);
+      }
+
+      searchInput?.addEventListener('input', filterProducts);
+      lowBtn?.addEventListener('click', () => {
+        lowOnly = !lowOnly;
+        lowBtn.classList.toggle('bg-neutral-900', lowOnly);
+        lowBtn.classList.toggle('text-white', lowOnly);
+        lowBtn.classList.toggle('border-neutral-900', lowOnly);
+        filterProducts();
+      });
+    })();
+
+    syncDiscountState();
+  </script>
+
+</body>
+</html>

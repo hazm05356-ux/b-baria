@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+
+  <title>Edit Product — {{ product.title }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    html, body { background-color: #ffffff; }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <!-- Header -->
+  <header class="bg-[#ffffff] border-b border-neutral-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a href="/admin" class="w-8 h-8 rounded border border-neutral-300 bg-[#ffffff] hover:bg-neutral-100 flex items-center justify-center text-neutral-900 text-xs transition shrink-0" title="Back to Products">
+          <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-neutral-900 truncate">Edit Product #{{ product.id }}</h1>
+          <p class="text-[11px] font-mono text-neutral-500 truncate">{{ product.slug }}</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/product/{{ product.slug }}" target="_blank" rel="noopener" class="px-2.5 py-1.5 text-xs font-medium border border-neutral-300 rounded text-neutral-800 hover:bg-neutral-100 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          <span class="hidden sm:inline">View</span>
+        </a>
+        <a href="/dashboard" class="px-2.5 py-1.5 text-xs font-medium bg-neutral-900 text-white rounded hover:bg-neutral-800 transition">
+          Dashboard
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="px-3 py-2 text-xs sm:text-sm rounded border {{ 'border-red-300 bg-red-50 text-red-800' if category == 'error' else 'border-neutral-300 bg-neutral-50 text-neutral-900' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form action="/admin/products/{{ product.id }}/edit" method="POST" enctype="multipart/form-data" class="space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <!-- 1. Basic Information -->
+      <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Basic Information</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Product Title *</label>
+            <input type="text" name="title" required value="{{ product.title | e }}" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Category</label>
+            <input type="text" name="category" list="categoryOptions" value="{{ product.category | e }}" placeholder="e.g. Shoes, Cricket, Jerseys" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+            <datalist id="categoryOptions">
+              {% for cat in categories or [] %}
+                <option value="{{ cat.name }}">
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">SKU / Product Code</label>
+            <input type="text" name="sku" value="{{ product.sku | e }}" placeholder="e.g. ESS-2020-BLK" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Description</label>
+            <textarea name="description" rows="4" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">{{ product.description }}</textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Pricing, Discount & Stock -->
+      <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Pricing, Discount &amp; Inventory</h2>
+
+        {% set selling_val = product.compare_price if (product.discount_enabled and product.compare_price) else product.price %}
+        {% set discount_val = product.price if (product.discount_enabled and product.compare_price) else '' %}
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Regular / Selling Price (৳) *</label>
+            <input type="number" name="selling_price" min="1" required value="{{ selling_val }}" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Discount Price (৳)</label>
+            <input type="number" name="discount_price" min="1" value="{{ discount_val }}" placeholder="Optional" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Stock Quantity *</label>
+            <input type="number" name="stock" min="0" required value="{{ product.stock }}" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 items-center">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-neutral-800 cursor-pointer">
+              <input type="checkbox" name="discount_enabled" value="1" class="w-4 h-4 rounded border-neutral-300 accent-neutral-900" {{ 'checked' if product.discount_enabled else '' }}>
+              <span>Enable Discount</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-neutral-800 cursor-pointer">
+              <input type="checkbox" name="featured" value="1" class="w-4 h-4 rounded border-neutral-300 accent-neutral-900" {{ 'checked' if product.featured else '' }}>
+              <span>Featured</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-neutral-800 cursor-pointer">
+              <input type="checkbox" name="active" value="1" class="w-4 h-4 rounded border-neutral-300 accent-neutral-900" {{ 'checked' if product.active else '' }}>
+              <span>Active (Visible)</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Countdown End (ISO / Optional)</label>
+            <input type="text" name="countdown_end" value="{{ product.countdown_end or '' }}" placeholder="e.g. 2026-12-31T23:59:59" class="w-full px-3 py-2 text-xs font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Variants & Specs -->
+      <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Variants &amp; Specifications</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Colors (comma separated)</label>
+            <input type="text" name="colors" value="{{ (product.colors or []) | join(', ') }}" placeholder="Black, White, Navy" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Sizes (comma separated)</label>
+            <input type="text" name="sizes" value="{{ (product.sizes or []) | join(', ') }}" placeholder="40, 41, 42, 43, 44" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Material</label>
+            <input type="text" name="material" value="{{ product.material | e }}" placeholder="e.g. Synthetic Leather, Mesh" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Sport Type</label>
+            <input type="text" name="sport_type" value="{{ product.sport_type | e }}" placeholder="e.g. Cricket, Football" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Weight Spec</label>
+            <input type="text" name="weight_spec" value="{{ product.weight_spec | e }}" placeholder="e.g. 280g, 1180g" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Sole Spec</label>
+            <input type="text" name="sole_spec" value="{{ product.sole_spec | e }}" placeholder="e.g. Turf Rubber Studs" class="w-full px-3 py-2 text-xs sm:text-sm border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Handedness</label>
+            <select name="handedness" class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+              <option value="" {{ 'selected' if not product.handedness else '' }}>None / Both</option>
+              <option value="Right Handed" {{ 'selected' if product.handedness == 'Right Handed' else '' }}>Right Handed</option>
+              <option value="Left Handed" {{ 'selected' if product.handedness == 'Left Handed' else '' }}>Left Handed</option>
+              <option value="Ambidextrous" {{ 'selected' if product.handedness == 'Ambidextrous' else '' }}>Ambidextrous</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Delivery Settings -->
+      <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Delivery Charge</h2>
+
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-neutral-800 cursor-pointer">
+          <input type="checkbox" id="freeDeliveryToggle" name="free_delivery" value="1" class="w-4 h-4 rounded border-neutral-300 accent-neutral-900" {{ 'checked' if product.free_delivery else '' }}>
+          <span>Free Delivery (sets both charges to ৳0)</span>
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Inside Dhaka (৳)</label>
+            <input type="number" id="insideDhakaInput" name="delivery_inside_dhaka" min="0" value="{{ '' if product.delivery_inside_dhaka is none else product.delivery_inside_dhaka }}" placeholder="e.g. 60" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-neutral-700 mb-1">Outside Dhaka (৳)</label>
+            <input type="number" id="outsideDhakaInput" name="delivery_outside_dhaka" min="0" value="{{ '' if product.delivery_outside_dhaka is none else product.delivery_outside_dhaka }}" placeholder="e.g. 120" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900">
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Images -->
+      <section class="bg-[#ffffff] border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Product Images</h2>
+
+        {% set imgs = product.images if (product.images is defined and product.images) else ([product.image_url] if product.image_url else []) %}
+        {% if imgs %}
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-medium text-neutral-500">Current Images (uncheck any image you want to remove):</p>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+            {% for img_url in imgs %}
+            <label class="relative block rounded-lg border border-neutral-200 overflow-hidden bg-neutral-50 cursor-pointer group">
+              <img src="{{ img_url }}" alt="{{ product.title }}" class="w-full aspect-square object-cover">
+              <span class="absolute top-1.5 left-1.5 bg-white/90 rounded px-1.5 py-0.5 text-[10px] font-mono flex items-center gap-1 shadow-sm">
+                <input type="checkbox" name="keep_images" value="{{ img_url }}" checked class="accent-neutral-900">
+                Keep
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1">Upload New Images (optional, adds to kept images)</label>
+          <input type="file" name="image_files" accept="image/*" multiple class="w-full text-xs border border-neutral-300 rounded-lg p-2 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-neutral-900 file:text-white hover:file:bg-neutral-800 cursor-pointer">
+        </div>
+      </section>
+
+      <!-- Submit Bar -->
+      <div class="flex items-center justify-end gap-2.5 pt-1 pb-6">
+        <a href="/admin" class="px-4 py-2 text-xs sm:text-sm font-medium border border-neutral-300 rounded-lg text-neutral-800 hover:bg-neutral-100 transition">
+          Cancel
+        </a>
+        <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-semibold bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 transition cursor-pointer flex items-center gap-2">
+          <i class="fa-solid fa-floppy-disk text-xs"></i>
+          <span>Save Changes</span>
+        </button>
+      </div>
+    </form>
+
+  </main>
+
+  <script>
+    (() => {
+      const freeToggle = document.getElementById('freeDeliveryToggle');
+      const insideInput = document.getElementById('insideDhakaInput');
+      const outsideInput = document.getElementById('outsideDhakaInput');
+
+      function syncDeliveryInputs() {
+        if (!freeToggle || !insideInput || !outsideInput) return;
+        const isFree = freeToggle.checked;
+        insideInput.disabled = isFree;
+        outsideInput.disabled = isFree;
+        if (isFree) {
+          insideInput.value = '0';
+          outsideInput.value = '0';
+        }
+      }
+
+      freeToggle?.addEventListener('change', syncDeliveryInputs);
+      syncDeliveryInputs();
+    })();
+  </script>
+
+</body>
+</html>

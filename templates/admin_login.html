@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="retry-after" content="{{ retry_after or '' }}">
+
+  <title>{% if lang == 'bn' %}অ্যাডমিন লগইন{% else %}Admin Login{% endif %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    html, body { background-color: #ffffff; }
+  </style>
+</head>
+<body class="bg-[#ffffff] text-neutral-900 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden">
+
+  <header class="bg-[#ffffff] border-b border-neutral-200">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <span class="text-xs sm:text-sm font-bold text-neutral-900">
+        {% if lang == 'bn' %}অ্যাডমিন পোর্টাল{% else %}Admin Portal{% endif %}
+      </span>
+
+      <a href="/" class="text-xs sm:text-sm font-medium text-neutral-700 hover:text-neutral-900">
+        {% if lang == 'bn' %}← স্টোরফ্রন্টে ফিরুন{% else %}← Back to Storefront{% endif %}
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center px-3 sm:px-4 py-10">
+    <div class="w-full max-w-sm bg-[#ffffff] border border-neutral-200 rounded-xl p-5 sm:p-6 space-y-5 shadow-sm">
+
+      <div class="space-y-1 border-b border-neutral-200 pb-3">
+        <h1 class="text-base sm:text-lg font-bold text-neutral-900">
+          {% if lang == 'bn' %}অ্যাডমিন লগইন{% else %}Admin Login{% endif %}
+        </h1>
+        <p class="text-xs text-neutral-500">
+          {% if lang == 'bn' %}প্রোডাক্ট ও ড্যাশবোর্ড ম্যানেজ করতে সাইন ইন করুন{% else %}Sign in to manage products and dashboard{% endif %}
+        </p>
+      </div>
+
+      {% set raw_flashes = get_flashed_messages(with_categories=true) %}
+      {% set login_flashes = [] %}
+      {% for cat, msg in raw_flashes %}
+        {% if not msg.startswith('Order #') %}
+          {% set _ = login_flashes.append((cat, msg)) %}
+        {% endif %}
+      {% endfor %}
+
+      {% if login_flashes %}
+        <div id="serverFlashBox" class="space-y-2">
+          {% for category, message in login_flashes %}
+            <div class="px-3 py-2 text-xs rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div id="rateLimitNotice" class="hidden px-3 py-2 text-xs rounded-lg border border-amber-300 bg-amber-50 text-amber-900 flex items-center gap-2">
+        <i class="fa-solid fa-shield-halved shrink-0"></i>
+        <span id="rateLimitText"></span>
+      </div>
+
+      <form id="adminLoginForm" action="/admin/login" method="POST" novalidate class="space-y-3.5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div>
+          <label for="admin_username" class="block text-xs font-medium text-neutral-700 mb-1">
+            {% if lang == 'bn' %}ইউজারনেম{% else %}Username{% endif %}
+          </label>
+          <input
+            id="admin_username"
+            name="username"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="admin"
+            class="w-full px-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
+          >
+        </div>
+
+        <div>
+          <label for="admin_password" class="block text-xs font-medium text-neutral-700 mb-1">
+            {% if lang == 'bn' %}পাসওয়ার্ড{% else %}Password{% endif %}
+          </label>
+          <div class="relative flex items-center">
+            <input
+              id="admin_password"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full pr-9 pl-3 py-2 text-xs sm:text-sm bg-[#ffffff] border border-neutral-300 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
+            >
+            <button
+              type="button"
+              onclick="togglePassword()"
+              aria-label="Toggle password visibility"
+              class="absolute right-2.5 text-neutral-500 hover:text-neutral-900 text-xs cursor-pointer"
+            >
+              <i id="eyeIcon" class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+          <p id="capsWarning" class="hidden mt-1 text-[11px] text-amber-700">
+            {% if lang == 'bn' %}ক্যাপস লক চালু আছে{% else %}Caps Lock is on{% endif %}
+          </p>
+        </div>
+
+        <button
+          id="loginSubmitBtn"
+          type="submit"
+          class="w-full py-2.5 bg-neutral-900 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-neutral-800 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {% if lang == 'bn' %}লগইন করুন{% else %}Sign In{% endif %}
+        </button>
+      </form>
+
+    </div>
+  </main>
+
+  <footer class="bg-[#ffffff] border-t border-neutral-200 mt-auto">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-4 flex items-center justify-between text-xs text-neutral-500">
+      <span>{% if lang == 'bn' %}&copy; 2026 স্টোর।{% else %}&copy; 2026 Store.{% endif %}</span>
+      <div class="flex items-center gap-3">
+        <a href="/lang/en" class="hover:text-neutral-900 {{ 'text-neutral-900 font-semibold' if (lang or 'en') == 'en' else '' }}">EN</a>
+        <a href="/lang/bn" class="hover:text-neutral-900 {{ 'text-neutral-900 font-semibold' if lang == 'bn' else '' }}">বাংলা</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const IS_BN = {{ 'true' if lang == 'bn' else 'false' }};
+
+    function togglePassword() {
+      const input = document.getElementById('admin_password');
+      const icon = document.getElementById('eyeIcon');
+      if (!input || !icon) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      icon.classList.toggle('fa-eye', !isHidden);
+      icon.classList.toggle('fa-eye-slash', isHidden);
+    }
+
+    (() => {
+      const form = document.getElementById('adminLoginForm');
+      const submitBtn = document.getElementById('loginSubmitBtn');
+      const userInput = document.getElementById('admin_username');
+      const passInput = document.getElementById('admin_password');
+      const capsWarning = document.getElementById('capsWarning');
+      const notice = document.getElementById('rateLimitNotice');
+      const noticeText = document.getElementById('rateLimitText');
+      const serverFlash = document.getElementById('serverFlashBox');
+
+      const MAX_ATTEMPTS = 5;
+      const LOCK_SECONDS = 60;
+      const STORAGE_KEY = 'admin_login_lock_v1';
+
+      function syncCapsLock(e) {
+        if (!capsWarning || typeof e.getModifierState !== 'function') return;
+        capsWarning.classList.toggle('hidden', !e.getModifierState('CapsLock'));
+      }
+      passInput?.addEventListener('keydown', syncCapsLock);
+      passInput?.addEventListener('keyup', syncCapsLock);
+
+      function readState() {
+        try {
+          return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function writeState(st) {
+        try {
+          sessionStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+        } catch (_) {}
+      }
+
+      const metaRetry = Number(document.querySelector('meta[name="retry-after"]')?.content || 0);
+      let state = readState();
+      if (metaRetry > 0) {
+        state.lockUntil = Date.now() + metaRetry * 1000;
+        writeState(state);
+      }
+
+      let countdownTimer = null;
+
+      function updateLockUI() {
+        state = readState();
+        const now = Date.now();
+        const remaining = state.lockUntil ? Math.ceil((state.lockUntil - now) / 1000) : 0;
+
+        if (remaining > 0) {
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = IS_BN ? `অপেক্ষা করুন (${remaining}s)` : `Wait (${remaining}s)`;
+          }
+          if (notice && noticeText) {
+            notice.classList.remove('hidden');
+            noticeText.textContent = IS_BN
+              ? `অনেকবার ভুল চেষ্টা হয়েছে। ${remaining} সেকেন্ড পর আবার চেষ্টা করুন।`
+              : `Too many attempts. Try again in ${remaining}s.`;
+          }
+          return true;
+        }
+
+        if (state.lockUntil) {
+          delete state.lockUntil;
+          state.attempts = 0;
+          writeState(state);
+        }
+        if (submitBtn && submitBtn.dataset.submitting !== '1') {
+          submitBtn.disabled = false;
+          submitBtn.textContent = IS_BN ? 'লগইন করুন' : 'Sign In';
+        }
+        notice?.classList.add('hidden');
+        return false;
+      }
+
+      if (serverFlash && serverFlash.textContent.toLowerCase().includes('invalid')) {
+        state.attempts = (state.attempts || 0) + 1;
+        if (state.attempts >= MAX_ATTEMPTS) {
+          state.lockUntil = Date.now() + LOCK_SECONDS * 1000;
+        }
+        writeState(state);
+      }
+
+      updateLockUI();
+      countdownTimer = setInterval(updateLockUI, 1000);
+
+      form?.addEventListener('submit', (e) => {
+        if (updateLockUI()) {
+          e.preventDefault();
+          return;
+        }
+
+        const u = (userInput?.value || '').trim();
+        const p = passInput?.value || '';
+        if (!u || !p) {
+          e.preventDefault();
+          if (notice && noticeText) {
+            notice.classList.remove('hidden');
+            noticeText.textContent = IS_BN
+              ? 'ইউজারনেম ও পাসওয়ার্ড দিন।'
+              : 'Please enter both username and password.';
+          }
+          return;
+        }
+
+        state = readState();
+        state.attempts = (state.attempts || 0) + 1;
+        if (state.attempts >= MAX_ATTEMPTS) {
+          state.lockUntil = Date.now() + LOCK_SECONDS * 1000;
+        }
+        writeState(state);
+
+        if (submitBtn) {
+          submitBtn.dataset.submitting = '1';
+          submitBtn.disabled = true;
+          submitBtn.textContent = IS_BN ? 'লগইন হচ্ছে...' : 'Signing in...';
+        }
+      });
+    })();
+  </script>
+
+</body>
+</html>
