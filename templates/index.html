@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{{ store_name or 'Pitchline' }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #0d0d0d;
+      --muted: #595959;
+      --line: #e5e5e5;
+      --surface: #f7f7f6;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .brand-font {
+      font-family: 'Cormorant Garamond', serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes rtlTicker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .rtl-track {
+      display: flex;
+      width: max-content;
+      animation: rtlTicker 24s linear infinite;
+    }
+
+    /* Keep box dimensions identical; tune mobile focal framing so the subject isn't sliced */
+    .hero-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 22%;
+      display: block;
+    }
+    @media (min-width: 640px) {
+      .hero-img {
+        object-position: center;
+      }
+    }
+
+    #skeletonLoader {
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    #skeletonLoader.is-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @keyframes skelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .skel {
+      background: linear-gradient(90deg, #ececec 25%, #f7f7f7 50%, #ececec 75%);
+      background-size: 200% 100%;
+      animation: skelShimmer 1.35s ease-in-out infinite;
+    }
+
+    @keyframes menuDropIn {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .menu-drop-open {
+      display: block;
+      animation: menuDropIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .glass-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(13, 13, 13, 0.72);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+      transform: translateY(-110%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+    .glass-nav.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .cart-glass-box {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cart-glass-box:hover {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14));
+      border-color: rgba(255, 255, 255, 0.6);
+      transform: translateY(-1px);
+    }
+    .cart-glass-box.is-black-pulse {
+      animation: cartBlackPulse 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes cartBlackPulse {
+      0% {
+        background: rgba(10, 10, 10, 0.96);
+        border-color: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.45), inset 0 2px 10px rgba(0, 0, 0, 0.85);
+        transform: scale(0.94);
+      }
+      55% {
+        background: rgba(13, 13, 13, 0.88);
+        border-color: rgba(255, 255, 255, 0.65);
+        transform: scale(1.04);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .left-wave-backdrop {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+    .left-wave-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .left-wave-panel {
+      width: min(56vw, 340px);
+      clip-path: ellipse(0% 120% at 0% 25%);
+      transform: translateX(-100%);
+      transition: transform 0.52s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .left-wave-panel.is-open {
+      clip-path: ellipse(160% 160% at 0% 25%);
+      transform: translateX(0);
+    }
+
+    .acc-panel { display: none; }
+    .acc-item.is-open .acc-panel { display: block; }
+    .acc-plus { transition: transform 0.22s ease; }
+    .acc-item.is-open .acc-plus { transform: rotate(45deg); }
+
+    .search-modal-backdrop {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+    .search-modal-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .search-modal-card {
+      transform: translateY(-10px) scale(0.98);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .search-modal-backdrop.is-open .search-modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    @keyframes cartHop {
+      0% { transform: translateY(0) scale(1); }
+      30% { transform: translateY(-5px) scale(1.14) rotate(-5deg); }
+      60% { transform: translateY(1px) scale(0.96) rotate(4deg); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    .cart-hop { animation: cartHop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes catIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.9); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .cat-in {
+      opacity: 0;
+      animation: catIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .catalog-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .pair-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px 16px;
+    }
+    @media (min-width: 768px) {
+      .pair-row { gap: 36px 26px; }
+    }
+    .rail-row {
+      display: flex;
+      gap: 18px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scroll-snap-type: x proximity;
+    }
+    .rail-row .product-tile {
+      flex: 0 0 calc((100% - 16px) / 2);
+      scroll-snap-align: start;
+    }
+    @media (min-width: 768px) {
+      .rail-row .product-tile {
+        flex: 0 0 calc((100% - 52px) / 2.65);
+      }
+    }
+
+    .product-tile { min-width: 0; }
+
+    .tile-frame {
+      background: var(--surface);
+      overflow: hidden;
+      aspect-ratio: 4 / 4.4;
+    }
+    .tile-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .product-tile:hover .tile-frame img {
+      transform: scale(1.03);
+    }
+
+    .btn-add-ripple {
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      color: #0d0d0d;
+      border: 1px solid #0d0d0d;
+      transition: color 0.25s ease, border-color 0.25s ease;
+      z-index: 1;
+    }
+    .btn-add-ripple:hover { background: rgba(13, 13, 13, 0.04); }
+    .btn-add-ripple::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #0d0d0d;
+      clip-path: circle(0% at var(--rx, 50%) var(--ry, 50%));
+      opacity: 0;
+      transition: clip-path 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+      z-index: -1;
+      pointer-events: none;
+    }
+    .btn-add-ripple.is-expanding::before {
+      clip-path: circle(155% at var(--rx, 50%) var(--ry, 50%));
+      opacity: 1;
+    }
+    .btn-add-ripple.is-expanding {
+      color: #ffffff;
+      border-color: #0d0d0d;
+    }
+
+    .white-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: #ffffff;
+      border-top: 1px solid #e5e5e5;
+      transform: translateY(0);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .white-dock.is-hidden-scroll {
+      transform: translateY(100%);
+      pointer-events: none;
+    }
+    .dock-item {
+      color: #525252;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+    .dock-item.is-active {
+      color: #0d0d0d;
+      background: #f3f4f6;
+      box-shadow: inset 0 2px 6px rgba(13, 13, 13, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-white text-[#0d0d0d] antialiased flex flex-col">
+
+  {% set ns = namespace(in_stock=[], active_cats=[], cat_img_map={}, cat_prod_img={}) %}
+  {% if category_images is defined and category_images %}
+    {% for k, v in category_images.items() %}
+      {% if v %}
+        {% set _ = ns.cat_img_map.update({ (k | string | lower | trim): v }) %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+
+  {% for p in (products or []) %}
+    {% set p_stock = p.stock if (p.stock is defined and p.stock is not none) else 1 %}
+    {% if p_stock > 0 %}
+      {% set _ = ns.in_stock.append(p) %}
+      {% set p_cat = (p.category or '') | trim %}
+      {% set p_cat_low = p_cat | lower %}
+      {% if p_cat and p_cat_low not in (ns.active_cats | map('lower') | list) %}
+        {% set _ = ns.active_cats.append(p_cat) %}
+      {% endif %}
+      {% if p_cat_low and p.image_url and p_cat_low not in ns.cat_prod_img %}
+        {% set _ = ns.cat_prod_img.update({ p_cat_low: p.image_url }) %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+
+  <!-- Skeleton UI Reload Overlay -->
+  <div id="skeletonLoader" class="fixed inset-0 z-50 bg-white overflow-hidden">
+    <div class="h-14 bg-neutral-100 border-b border-neutral-200 px-4 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-full skel"></div>
+        <div class="w-9 h-9 rounded-full skel"></div>
+      </div>
+      <div class="w-28 h-5 rounded skel"></div>
+      <div class="w-16 h-9 rounded-xl skel"></div>
+    </div>
+    <div class="w-full h-64 sm:h-72 skel"></div>
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-6 space-y-6">
+      <div class="flex gap-4 overflow-hidden">
+        <div class="w-12 h-12 rounded-full skel shrink-0"></div>
+        <div class="w-12 h-12 rounded-full skel shrink-0"></div>
+        <div class="w-12 h-12 rounded-full skel shrink-0"></div>
+        <div class="w-12 h-12 rounded-full skel shrink-0"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="space-y-2">
+          <div class="aspect-[4/4.4] skel"></div>
+          <div class="h-4 w-3/4 rounded skel"></div>
+          <div class="h-3 w-1/3 rounded skel"></div>
+        </div>
+        <div class="space-y-2">
+          <div class="aspect-[4/4.4] skel"></div>
+          <div class="h-4 w-3/4 rounded skel"></div>
+          <div class="h-3 w-1/3 rounded skel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Right-to-Left Marquee Strip -->
+  {% if marquee_text %}
+  <div class="w-full max-w-full bg-[#050505] text-neutral-200 text-[11px] py-1.5 overflow-hidden whitespace-nowrap border-b border-white/10">
+    <div class="rtl-track">
+      <span class="px-10 shrink-0">{{ marquee_text }}</span>
+      <span class="px-10 shrink-0">{{ marquee_text }}</span>
+      <span class="px-10 shrink-0">{{ marquee_text }}</span>
+      <span class="px-10 shrink-0">{{ marquee_text }}</span>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Scroll-Reveal Navbar -->
+  <header id="glassHeader" class="glass-nav text-white">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 relative">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          id="moreDotBtn"
+          aria-label="Open menu"
+          class="w-9 h-9 rounded-full border border-white/25 bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition cursor-pointer"
+        >
+          <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
+        </button>
+
+        <button
+          type="button"
+          id="openSearchModalBtn"
+          aria-label="Search"
+          class="w-9 h-9 rounded-full border border-white/30 bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition cursor-pointer"
+        >
+          <i class="fa-solid fa-magnifying-glass text-sm"></i>
+        </button>
+      </div>
+
+      <a href="/" class="flex items-center gap-2 shrink-0">
+        {% if brand_logo_enabled != '0' and brand_logo_url %}
+          <img src="{{ brand_logo_url }}" alt="{{ store_name }}" class="w-8 h-8 rounded-full object-cover border border-white/40 shadow">
+        {% endif %}
+        <span class="brand-font text-lg sm:text-2xl font-bold tracking-wide text-white drop-shadow">
+          {{ store_name or 'Pitchline' }}
+        </span>
+      </a>
+
+      <a
+        href="/cart"
+        id="topCartLink"
+        aria-label="Cart"
+        class="cart-glass-box relative h-9 px-3 rounded-xl flex items-center gap-2 text-white shrink-0"
+      >
+        <span id="cartIcon" class="flex items-center justify-center">
+          <i class="fa-solid fa-bag-shopping text-sm text-slate-100"></i>
+        </span>
+        <span class="hidden sm:inline text-[11px] font-semibold tracking-wide text-slate-100">Cart</span>
+        <span
+          id="cartCountBadge"
+          class="min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[#0d0d0d] text-[10px] font-bold flex items-center justify-center {{ '' if (cart_count and cart_count > 0) else 'hidden' }}"
+        >
+          {{ cart_count or 0 }}
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero Banner + Circular Categories (Original Box Size & Category Icons) -->
+  <section class="relative w-full h-60 sm:h-72 md:h-80 bg-[#111111] overflow-hidden">
+    {% if hero_banner_url %}
+      <img src="{{ hero_banner_url }}" alt="{{ store_name }}" class="hero-img">
+    {% else %}
+      <div class="w-full h-full bg-gradient-to-br from-[#1b1b1b] via-[#303030] to-[#0d0d0d]"></div>
+    {% endif %}
+
+    <div
+      class="absolute inset-x-0 bottom-0 pt-10 pb-3.5 px-3 sm:px-6 text-white"
+      style="background: linear-gradient(180deg, rgba(13,13,13,0) 0%, rgba(13,13,13,0.58) 48%, rgba(13,13,13,0.88) 100%);"
+    >
+      <div class="max-w-7xl mx-auto">
+        {% if ns.active_cats %}
+        <div class="flex items-center gap-3.5 sm:gap-5 overflow-x-auto no-scrollbar pt-0.5">
+          {% for cat_name in ns.active_cats %}
+          {% set cat_low = cat_name | lower %}
+          {% set cat_img = ns.cat_img_map.get(cat_low) or ns.cat_prod_img.get(cat_low) or '' %}
+          <button
+            type="button"
+            data-cat="{{ cat_low }}"
+            class="cat-btn cat-in flex flex-col items-center gap-1 shrink-0 cursor-pointer"
+            style="animation-delay: {{ loop.index * 80 }}ms;"
+          >
+            <span class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-neutral-800 border border-white/50 transition flex items-center justify-center">
+              {% if cat_img %}
+                <img
+                  src="{{ cat_img }}"
+                  alt="{{ cat_name }}"
+                  loading="eager"
+                  class="w-full h-full object-cover"
+                  onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                >
+                <span class="hidden w-full h-full flex items-center justify-center text-neutral-300 text-xs">
+                  <i class="fa-solid fa-layer-group"></i>
+                </span>
+              {% else %}
+                <span class="w-full h-full flex items-center justify-center text-neutral-300 text-xs">
+                  <i class="fa-solid fa-layer-group"></i>
+                </span>
+              {% endif %}
+            </span>
+            <span class="text-[10px] sm:text-[11px] text-neutral-100 whitespace-nowrap">{{ cat_name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Left White Half-Screen Wave Drawer -->
+  <div id="leftWaveBackdrop" class="left-wave-backdrop fixed inset-0 z-50 bg-black/35 flex">
+    <aside
+      id="leftWavePanel"
+      aria-label="Store menu"
+      class="left-wave-panel h-full bg-white text-[#0d0d0d] border-r border-neutral-200 shadow-2xl flex flex-col justify-between overflow-y-auto"
+    >
+      <div class="p-5 space-y-2">
+        <div class="flex items-center justify-between border-b border-neutral-200 pb-3 mb-2">
+          <span class="brand-font text-xl font-bold">{{ store_name or 'Pitchline' }}</span>
+          <button
+            type="button"
+            id="closeLeftWaveBtn"
+            aria-label="Close menu"
+            class="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-xs cursor-pointer"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="divide-y divide-neutral-200 text-xs">
+          <div class="acc-item">
+            <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between font-medium text-[#0d0d0d] cursor-pointer">
+              <span>About</span>
+              <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-500"></i>
+            </button>
+            <div class="acc-panel pb-3.5 space-y-2 text-neutral-600">
+              {% if footer_note %}<p>{{ footer_note }}</p>{% endif %}
+              <a href="/orders" class="block text-[#0d0d0d] hover:underline">Track Orders</a>
+            </div>
+          </div>
+
+          <div class="acc-item">
+            <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between font-medium text-[#0d0d0d] cursor-pointer">
+              <span>Contact</span>
+              <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-500"></i>
+            </button>
+            <div class="acc-panel pb-3.5 space-y-1.5 text-neutral-600">
+              {% if store_phone %}<p><i class="fa-solid fa-phone w-4 text-neutral-400"></i> {{ store_phone }}</p>{% endif %}
+              {% if store_email %}<p><i class="fa-solid fa-envelope w-4 text-neutral-400"></i> {{ store_email }}</p>{% endif %}
+              {% if store_address %}<p><i class="fa-solid fa-location-dot w-4 text-neutral-400"></i> {{ store_address }}</p>{% endif %}
+            </div>
+          </div>
+
+          <div class="acc-item">
+            <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between font-medium text-[#0d0d0d] cursor-pointer">
+              <span>Category</span>
+              <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-500"></i>
+            </button>
+            <div class="acc-panel pb-3.5 space-y-1">
+              <button type="button" data-drawer-cat="all" class="drawer-cat-btn w-full text-left px-2.5 py-2 rounded-lg hover:bg-neutral-100 font-medium cursor-pointer">
+                All Items
+              </button>
+              {% for cat_name in ns.active_cats %}
+              <button
+                type="button"
+                data-drawer-cat="{{ cat_name | lower }}"
+                class="drawer-cat-btn w-full text-left px-2.5 py-2 rounded-lg hover:bg-neutral-100 cursor-pointer"
+              >
+                {{ cat_name }}
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% if policies %}
+          <div class="acc-item">
+            <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between font-medium text-[#0d0d0d] cursor-pointer">
+              <span>Policies</span>
+              <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-500"></i>
+            </button>
+            <div class="acc-panel pb-3.5 space-y-1.5 text-neutral-600">
+              {% for pol in policies %}
+              <button
+                type="button"
+                data-policy-id="{{ pol.id | e }}"
+                data-policy-title="{{ pol.title | e }}"
+                onclick="closeLeftWave(); openPolicyModalFromBtn(this)"
+                class="block w-full text-left py-1 hover:text-[#0d0d0d] cursor-pointer"
+              >
+                {{ pol.title }}
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if store_phone %}
+      <div class="p-4 border-t border-neutral-200 text-[11px] text-neutral-500">
+        {{ store_phone }}
+      </div>
+      {% endif %}
+    </aside>
+  </div>
+
+  <!-- Search Box Modal -->
+  <div id="searchModalBackdrop" class="search-modal-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] px-4 pt-16 flex justify-center items-start">
+    <div class="search-modal-card w-full max-w-lg rounded-2xl bg-white text-[#0d0d0d] shadow-2xl border border-neutral-200 overflow-hidden">
+      <form id="searchForm" action="/search" method="GET" class="flex items-center gap-2 px-4 py-3 border-b border-neutral-200">
+        <i class="fa-solid fa-magnifying-glass text-neutral-500 text-sm"></i>
+        <input
+          type="text"
+          name="q"
+          id="searchInput"
+          value="{{ search_query or '' }}"
+          autocomplete="off"
+          placeholder="Search items, SKU, under 2000..."
+          class="w-full bg-transparent text-sm text-[#0d0d0d] placeholder-neutral-400 focus:outline-none"
+        >
+        <button
+          type="button"
+          id="searchClear"
+          aria-label="Clear search"
+          class="hidden text-neutral-400 hover:text-[#0d0d0d] text-xs cursor-pointer"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <button
+          type="button"
+          id="closeSearchModalBtn"
+          aria-label="Close search"
+          class="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-xs font-medium cursor-pointer"
+        >
+          Close
+        </button>
+      </form>
+
+      <div class="px-4 py-2 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between text-[10px] uppercase tracking-wider text-neutral-500">
+        <span id="suggestMeta">Type to search catalog</span>
+        <button type="submit" form="searchForm" class="text-[#0d0d0d] font-semibold hover:underline cursor-pointer">Full search</button>
+      </div>
+      <div id="suggestList" class="max-h-72 overflow-y-auto divide-y divide-neutral-100 text-xs">
+        <div class="px-4 py-5 text-neutral-400">Start typing a product name, category, or SKU.</div>
+      </div>
+    </div>
+  </div>
+
+  <main id="catalogSection" class="flex-1 pb-24">
+    <!-- Toolbar -->
+    <section class="max-w-7xl mx-auto px-3 sm:px-6 py-3.5 border-b border-neutral-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative shrink-0">
+          <button
+            type="button"
+            id="filterToggle"
+            aria-expanded="false"
+            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-medium text-[#0d0d0d] hover:border-[#0d0d0d] cursor-pointer"
+          >
+            <i class="fa-solid fa-sliders text-[11px]"></i>
+            <span id="filterLabel">Filter</span>
+            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+          </button>
+
+          <div id="filterDropdown" class="hidden absolute left-0 mt-1.5 w-44 rounded-lg bg-white border border-neutral-200 shadow-lg py-1 z-30 text-xs">
+            <button type="button" data-sort="default" class="sort-opt w-full text-left px-3.5 py-2 hover:bg-neutral-100 cursor-pointer">Default</button>
+            <button type="button" data-sort="price-asc" class="sort-opt w-full text-left px-3.5 py-2 hover:bg-neutral-100 cursor-pointer">Price ↑ (Low–High)</button>
+            <button type="button" data-sort="price-desc" class="sort-opt w-full text-left px-3.5 py-2 hover:bg-neutral-100 cursor-pointer">Price ↓ (High–Low)</button>
+            <button type="button" data-sort="trending" class="sort-opt w-full text-left px-3.5 py-2 hover:bg-neutral-100 cursor-pointer">Trending</button>
+          </div>
+        </div>
+
+        <div class="relative shrink-0">
+          <button
+            type="button"
+            id="categoryToggle"
+            aria-expanded="false"
+            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-medium text-[#0d0d0d] hover:border-[#0d0d0d] cursor-pointer"
+          >
+            <span id="categoryLabel">All Categories</span>
+            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+          </button>
+
+          <div id="categoryDropdown" class="hidden absolute left-0 mt-1.5 w-48 rounded-lg bg-white border border-neutral-200 shadow-lg py-1 z-30 text-xs max-h-64 overflow-y-auto">
+            <button type="button" data-cat-opt="all" class="cat-opt w-full flex items-center justify-between px-3.5 py-2 hover:bg-neutral-100 cursor-pointer font-medium">
+              <span>All Categories</span>
+              <i class="fa-solid fa-check text-[10px] text-[#0d0d0d] cat-check"></i>
+            </button>
+            {% for cat_name in ns.active_cats %}
+            <button type="button" data-cat-opt="{{ cat_name | lower }}" class="cat-opt w-full flex items-center justify-between px-3.5 py-2 hover:bg-neutral-100 cursor-pointer">
+              <span>{{ cat_name }}</span>
+              <i class="fa-solid fa-check text-[10px] text-[#0d0d0d] cat-check hidden"></i>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <span id="itemCounter" class="text-xs text-neutral-500 shrink-0">{{ ns.in_stock | length }} products</span>
+    </section>
+
+    <!-- Catalog Stack (In-Stock Only) -->
+    <section class="max-w-7xl mx-auto px-3 sm:px-6 pt-6">
+      {% if ns.in_stock %}
+      <div id="storeGrid" class="catalog-stack">
+        {% for p in ns.in_stock %}
+        {% set p_stock = p.stock if (p.stock is defined and p.stock is not none) else 1 %}
+        <article
+          class="product-tile flex flex-col justify-between"
+          data-id="{{ p.id }}"
+          data-slug="{{ p.slug }}"
+          data-stock="{{ p_stock }}"
+          data-title="{{ p.title | lower }}"
+          data-category="{{ (p.category or '') | lower }}"
+          data-sku="{{ (p.sku or '') | lower }}"
+          data-material="{{ (p.material or '') | lower }}"
+          data-desc="{{ (p.description or '') | lower }}"
+          data-price="{{ p.price }}"
+          data-image="{{ p.image_url }}"
+          data-raw-title="{{ p.title }}"
+          data-raw-category="{{ p.category or '' }}"
+          data-trending="{{ '1' if (p.featured or p.discount_enabled) else '0' }}"
+          data-order="{{ loop.index0 }}"
+        >
+          <div>
+            <a href="/product/{{ p.slug }}" class="tile-frame block">
+              <img src="{{ p.image_url }}" alt="{{ p.title }}" loading="lazy">
+            </a>
+
+            <div class="pt-2.5 space-y-1">
+              <a href="/product/{{ p.slug }}" class="block text-xs sm:text-sm font-semibold text-[#0d0d0d] leading-snug line-clamp-2 hover:underline">
+                {{ p.title }}
+              </a>
+              <div class="flex items-baseline gap-1.5 flex-wrap">
+                <span class="text-xs sm:text-sm font-mono font-bold text-[#0d0d0d]">৳{{ p.price }}</span>
+                {% if p.compare_price and p.compare_price > p.price %}
+                  <span class="text-[10px] sm:text-[11px] font-mono text-neutral-400 line-through">৳{{ p.compare_price }}</span>
+                {% endif %}
+              </div>
+              {% if p.description %}
+                <p class="text-[11px] text-neutral-500 line-clamp-2">{{ p.description }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-add-id="{{ p.id }}"
+            data-add-slug="{{ p.slug }}"
+            class="btn-add-ripple mt-2.5 w-full py-2 text-[11px] sm:text-xs font-medium tracking-wide cursor-pointer"
+          >
+            Add to cart
+          </button>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="py-20 text-center border border-dashed border-neutral-300">
+        <p class="text-sm text-neutral-600">No in-stock products available.</p>
+      </div>
+      {% endif %}
+    </section>
+  </main>
+
+  <!-- Flush Footer -->
+  <footer class="bg-[#0d0d0d] text-neutral-300 border-t border-white/10 mt-auto pb-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-white/10">
+        <div>
+          <p class="brand-font text-2xl font-bold text-white leading-none">{{ store_name or 'Pitchline' }}</p>
+          {% if footer_note %}<p class="text-[11px] text-neutral-400 mt-1">{{ footer_note }}</p>{% endif %}
+        </div>
+        <div class="flex items-center gap-4 text-lg">
+          {% if social_wa_enabled == '1' and social_wa_url %}
+          <a href="{{ social_wa_url }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" class="text-neutral-300 hover:text-white transition">
+            <i class="fa-brands fa-whatsapp"></i>
+          </a>
+          {% endif %}
+          {% if social_fb_enabled == '1' and social_fb_url %}
+          <a href="{{ social_fb_url }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="text-neutral-300 hover:text-white transition">
+            <i class="fa-brands fa-facebook"></i>
+          </a>
+          {% endif %}
+          {% if social_ig_enabled == '1' and social_ig_url %}
+          <a href="{{ social_ig_url }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="text-neutral-300 hover:text-white transition">
+            <i class="fa-brands fa-instagram"></i>
+          </a>
+          {% endif %}
+          {% if social_yt_enabled == '1' and social_yt_url %}
+          <a href="{{ social_yt_url }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" class="text-neutral-300 hover:text-white transition">
+            <i class="fa-brands fa-youtube"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="divide-y divide-white/10 text-xs">
+        {% if policies %}
+        <div class="acc-item">
+          <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between text-left text-white font-medium cursor-pointer">
+            <span>Policy</span>
+            <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-400"></i>
+          </button>
+          <div class="acc-panel pb-3.5 space-y-2 text-neutral-400">
+            {% for pol in policies %}
+            <button
+              type="button"
+              data-policy-id="{{ pol.id | e }}"
+              data-policy-title="{{ pol.title | e }}"
+              onclick="openPolicyModalFromBtn(this)"
+              class="block text-left hover:text-white cursor-pointer"
+            >
+              {{ pol.title }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if store_phone or store_email or store_address %}
+        <div class="acc-item">
+          <button type="button" class="acc-trigger w-full py-3.5 flex items-center justify-between text-left text-white font-medium cursor-pointer">
+            <span>Contact</span>
+            <i class="fa-solid fa-plus acc-plus text-[11px] text-neutral-400"></i>
+          </button>
+          <div class="acc-panel pb-3.5 space-y-1.5 text-neutral-400">
+            {% if store_phone %}<p><i class="fa-solid fa-phone w-4 text-neutral-500"></i> {{ store_phone }}</p>{% endif %}
+            {% if store_email %}<p><i class="fa-solid fa-envelope w-4 text-neutral-500"></i> {{ store_email }}</p>{% endif %}
+            {% if store_address %}<p><i class="fa-solid fa-location-dot w-4 text-neutral-500"></i> {{ store_address }}</p>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="py-3 border-t border-white/10 text-[10px] text-neutral-500 flex items-center justify-between">
+        <span>© 2026 {{ store_name or 'Pitchline' }}</span>
+        <div class="flex items-center gap-3">
+          <a href="/lang/en" class="hover:text-white {{ 'text-white font-semibold' if (lang or 'en') == 'en' else '' }}">EN</a>
+          <a href="/lang/bn" class="hover:text-white {{ 'text-white font-semibold' if lang == 'bn' else '' }}">বাংলা</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Hidden policy payloads -->
+  <div class="hidden">
+    {% for pol in (policies or []) %}
+    <div id="policyText_{{ pol.id | e }}">{{ pol.content or '' }}</div>
+    {% endfor %}
+  </div>
+
+  <!-- Single Reusable Policy Modal -->
+  <div id="policyModal" class="hidden fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm p-4 flex items-center justify-center">
+    <div id="policyModalCard" class="w-full max-w-lg bg-[#0d0d0d] text-neutral-200 border border-white/15 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <h3 id="policyModalTitle" class="brand-font text-xl font-bold uppercase tracking-wider text-white"></h3>
+        <button type="button" onclick="closePolicyModal()" aria-label="Close policy" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="policyModalBody" class="p-4 text-xs sm:text-sm leading-relaxed whitespace-pre-line max-h-[65vh] overflow-y-auto text-neutral-300"></div>
+    </div>
+  </div>
+
+  <!-- Floating WhatsApp Button -->
+  {% if social_wa_float_enabled == '1' and social_wa_url %}
+  <a
+    href="{{ social_wa_url }}"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="WhatsApp"
+    class="fixed bottom-16 right-4 z-40 w-11 h-11 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-lg hover:scale-105 transition"
+  >
+    <i class="fa-brands fa-whatsapp text-xl"></i>
+  </a>
+  {% endif %}
+
+  <!-- Flush White Bottom Dock -->
+  <nav id="whiteDock" aria-label="App navigation" class="white-dock">
+    <div class="max-w-3xl mx-auto grid grid-cols-3">
+      <a
+        href="/"
+        data-dock="home"
+        class="dock-item is-active py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <i class="fa-solid fa-house text-sm"></i>
+        <span>Home</span>
+      </a>
+      <a
+        href="/cart"
+        data-dock="cart"
+        class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <span class="inline-flex items-center gap-1">
+          <i class="fa-solid fa-bag-shopping text-sm"></i>
+          <span
+            id="dockCartBadge"
+            class="px-1.5 rounded-full bg-[#0d0d0d] text-white text-[9px] font-bold {{ '' if (cart_count and cart_count > 0) else 'hidden' }}"
+          >
+            {{ cart_count or 0 }}
+          </span>
+        </span>
+        <span>Cart</span>
+      </a>
+      <a
+        href="/orders"
+        data-dock="orders"
+        class="dock-item py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+      >
+        <i class="fa-solid fa-box text-sm"></i>
+        <span>Orders</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    const policyModal = document.getElementById('policyModal');
+    const policyModalCard = document.getElementById('policyModalCard');
+
+    function openPolicyModal(title, sourceId, directText = '') {
+      const titleEl = document.getElementById('policyModalTitle');
+      const bodyEl = document.getElementById('policyModalBody');
+      const srcEl = sourceId ? document.getElementById(sourceId) : null;
+      if (!policyModal || !titleEl || !bodyEl) return;
+      const text = (directText || (srcEl ? srcEl.textContent : '') || '').trim();
+      titleEl.textContent = title || 'Policy';
+      bodyEl.textContent = text || 'No policy content added yet.';
+      policyModal.classList.remove('hidden');
+    }
+
+    function openPolicyModalFromBtn(btn) {
+      if (!btn) return;
+      const title = btn.dataset.policyTitle || 'Policy';
+      const pid = btn.dataset.policyId || '';
+      const srcEl = pid ? document.getElementById('policyText_' + pid) : null;
+      openPolicyModal(title, null, srcEl ? srcEl.textContent : '');
+    }
+
+    function closePolicyModal() {
+      policyModal?.classList.add('hidden');
+    }
+
+    policyModal?.addEventListener('click', (e) => {
+      if (!policyModalCard?.contains(e.target)) closePolicyModal();
+    });
+
+    (() => {
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const skeletonLoader = document.getElementById('skeletonLoader');
+      const glassHeader = document.getElementById('glassHeader');
+      const whiteDock = document.getElementById('whiteDock');
+      const moreDotBtn = document.getElementById('moreDotBtn');
+      const leftWaveBackdrop = document.getElementById('leftWaveBackdrop');
+      const leftWavePanel = document.getElementById('leftWavePanel');
+      const closeLeftWaveBtn = document.getElementById('closeLeftWaveBtn');
+      const openSearchModalBtn = document.getElementById('openSearchModalBtn');
+      const searchModalBackdrop = document.getElementById('searchModalBackdrop');
+      const closeSearchModalBtn = document.getElementById('closeSearchModalBtn');
+      const searchInput = document.getElementById('searchInput');
+      const searchClear = document.getElementById('searchClear');
+      const suggestList = document.getElementById('suggestList');
+      const suggestMeta = document.getElementById('suggestMeta');
+      const filterToggle = document.getElementById('filterToggle');
+      const filterDropdown = document.getElementById('filterDropdown');
+      const filterLabel = document.getElementById('filterLabel');
+      const categoryToggle = document.getElementById('categoryToggle');
+      const categoryDropdown = document.getElementById('categoryDropdown');
+      const categoryLabel = document.getElementById('categoryLabel');
+      const catalogSection = document.getElementById('catalogSection');
+      const grid = document.getElementById('storeGrid');
+      const counter = document.getElementById('itemCounter');
+      const topCartLink = document.getElementById('topCartLink');
+      const cartIcon = document.getElementById('cartIcon');
+      const cartBadge = document.getElementById('cartCountBadge');
+      const dockCartBadge = document.getElementById('dockCartBadge');
+
+      const path = window.location.pathname || '/';
+      document.querySelectorAll('.dock-item').forEach((el) => {
+        const key = el.dataset.dock;
+        const active =
+          (key === 'home' && (path === '/' || path.startsWith('/search'))) ||
+          (key === 'cart' && path.startsWith('/cart')) ||
+          (key === 'orders' && path.startsWith('/orders'));
+        el.classList.toggle('is-active', active);
+      });
+
+      let lastScrollY = window.scrollY;
+      const syncScrollUI = () => {
+        const y = window.scrollY;
+        if (y <= 40) {
+          glassHeader?.classList.remove('is-visible');
+          whiteDock?.classList.remove('is-hidden-scroll');
+        } else {
+          glassHeader?.classList.add('is-visible');
+          if (y > lastScrollY + 8) {
+            whiteDock?.classList.add('is-hidden-scroll');
+          } else if (y < lastScrollY - 12) {
+            whiteDock?.classList.remove('is-hidden-scroll');
+          }
+        }
+        lastScrollY = y;
+      };
+      window.addEventListener('scroll', syncScrollUI, { passive: true });
+      syncScrollUI();
+
+      document.querySelectorAll('.acc-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btn.closest('.acc-item')?.classList.toggle('is-open');
+        });
+      });
+
+      function openLeftWave() {
+        leftWaveBackdrop?.classList.add('is-open');
+        requestAnimationFrame(() => leftWavePanel?.classList.add('is-open'));
+      }
+      function closeLeftWave() {
+        leftWavePanel?.classList.remove('is-open');
+        setTimeout(() => leftWaveBackdrop?.classList.remove('is-open'), 380);
+      }
+      window.closeLeftWave = closeLeftWave;
+      moreDotBtn?.addEventListener('click', openLeftWave);
+      closeLeftWaveBtn?.addEventListener('click', closeLeftWave);
+      leftWaveBackdrop?.addEventListener('click', (e) => {
+        if (e.target === leftWaveBackdrop) closeLeftWave();
+      });
+
+      function openSearchModal() {
+        searchModalBackdrop?.classList.add('is-open');
+        setTimeout(() => {
+          searchInput?.focus();
+          syncApiCatalog().then(renderSuggestions);
+        }, 60);
+      }
+      function closeSearchModal() {
+        searchModalBackdrop?.classList.remove('is-open');
+      }
+      openSearchModalBtn?.addEventListener('click', openSearchModal);
+      closeSearchModalBtn?.addEventListener('click', closeSearchModal);
+      searchModalBackdrop?.addEventListener('click', (e) => {
+        if (e.target === searchModalBackdrop) closeSearchModal();
+      });
+
+      function closeDropdowns() {
+        filterDropdown?.classList.remove('menu-drop-open');
+        filterDropdown?.classList.add('hidden');
+        filterToggle?.setAttribute('aria-expanded', 'false');
+
+        categoryDropdown?.classList.remove('menu-drop-open');
+        categoryDropdown?.classList.add('hidden');
+        categoryToggle?.setAttribute('aria-expanded', 'false');
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeDropdowns();
+          if (policyModal && !policyModal.classList.contains('hidden')) closePolicyModal();
+          if (searchModalBackdrop?.classList.contains('is-open')) closeSearchModal();
+          if (leftWavePanel?.classList.contains('is-open')) closeLeftWave();
+        }
+      });
+
+      const sourceTiles = grid
+        ? Array.from(grid.querySelectorAll('.product-tile')).filter((el) => Number(el.dataset.stock || 1) > 0)
+        : [];
+      let catalogIndex = sourceTiles.map((el) => ({
+        id: el.dataset.id || '',
+        slug: el.dataset.slug || '',
+        stock: Number(el.dataset.stock || 1),
+        title: el.dataset.rawTitle || '',
+        titleLower: el.dataset.title || '',
+        category: el.dataset.rawCategory || '',
+        categoryLower: el.dataset.category || '',
+        skuLower: el.dataset.sku || '',
+        materialLower: el.dataset.material || '',
+        descLower: el.dataset.desc || '',
+        price: Number(el.dataset.price || 0),
+        image: el.dataset.image || '',
+        trending: el.dataset.trending === '1',
+        order: Number(el.dataset.order || 0),
+        el,
+      }));
+
+      sessionStorage.removeItem('store_cat');
+      const params = new URLSearchParams(window.location.search);
+      const urlCat = (params.get('category') || '').trim().toLowerCase();
+      const urlQ = (params.get('q') || '').trim();
+
+      let activeCat = urlCat || 'all';
+      let activeSort = sessionStorage.getItem('store_sort') || 'default';
+      if (urlQ && searchInput && !searchInput.value) {
+        searchInput.value = urlQ;
+      }
+
+      const sortLabels = {
+        default: 'Filter',
+        'price-asc': 'Price ↑',
+        'price-desc': 'Price ↓',
+        trending: 'Trending',
+      };
+      if (filterLabel && sortLabels[activeSort]) {
+        filterLabel.textContent = sortLabels[activeSort];
+      }
+
+      const hideLoader = () => skeletonLoader?.classList.add('is-done');
+      if (document.readyState === 'complete') {
+        setTimeout(hideLoader, 200);
+      } else {
+        window.addEventListener('load', () => setTimeout(hideLoader, 200), { once: true });
+      }
+      window.addEventListener('beforeunload', () => skeletonLoader?.classList.remove('is-done'));
+
+      function parseQuery(raw) {
+        const cleaned = (raw || '').trim().toLowerCase();
+        let maxPrice = null;
+        const tokens = [];
+
+        cleaned.split(/\s+/).filter(Boolean).forEach((part, i, arr) => {
+          const maxMatch = part.match(/^(?:max|under|<=):?(\d+)$/);
+          if (maxMatch) {
+            maxPrice = Number(maxMatch[1]);
+            return;
+          }
+          if ((part === 'under' || part === 'max') && arr[i + 1] && /^\d+$/.test(arr[i + 1])) {
+            maxPrice = Number(arr[i + 1]);
+            return;
+          }
+          if (/^\d+$/.test(part) && i > 0 && (arr[i - 1] === 'under' || arr[i - 1] === 'max')) {
+            return;
+          }
+          tokens.push(part);
+        });
+
+        return { raw: cleaned, tokens, maxPrice };
+      }
+
+      function scoreItem(item, parsed) {
+        if (item.stock <= 0) return -1;
+        if (parsed.maxPrice !== null && item.price > parsed.maxPrice) return -1;
+        if (!parsed.tokens.length) return 1;
+
+        let score = 0;
+        for (const tok of parsed.tokens) {
+          const hay = `${item.titleLower} ${item.categoryLower} ${item.skuLower} ${item.materialLower} ${item.descLower}`;
+          if (!hay.includes(tok)) return -1;
+          if (item.titleLower.startsWith(tok)) score += 6;
+          else if (item.titleLower.includes(tok)) score += 4;
+          if (item.categoryLower.includes(tok)) score += 3;
+          if (item.skuLower.includes(tok)) score += 5;
+          score += 1;
+        }
+        return score;
+      }
+
+      let apiSynced = false;
+      async function syncApiCatalog() {
+        if (apiSynced) return;
+        apiSynced = true;
+        try {
+          const res = await fetch('/api/products', { headers: { Accept: 'application/json' } });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!Array.isArray(data.products) || !data.products.length) return;
+          const bySlug = new Map(catalogIndex.map((x) => [x.slug, x]));
+          catalogIndex = data.products
+            .filter((p) => Number(p.stock ?? 1) > 0)
+            .map((p, idx) => {
+              const existing = bySlug.get(p.slug);
+              return {
+                id: String(p.id ?? existing?.id ?? ''),
+                slug: String(p.slug || ''),
+                stock: Number(p.stock ?? 1),
+                title: String(p.title || ''),
+                titleLower: String(p.title || '').toLowerCase(),
+                category: String(p.category || ''),
+                categoryLower: String(p.category || '').toLowerCase(),
+                skuLower: String(p.sku || '').toLowerCase(),
+                materialLower: String(p.material || '').toLowerCase(),
+                descLower: String(p.description || '').toLowerCase(),
+                price: Number(p.price || 0),
+                image: String(p.image_url || existing?.image || ''),
+                trending: Boolean(p.featured || p.discount_enabled),
+                order: existing ? existing.order : idx,
+                el: existing?.el || null,
+              };
+            });
+        } catch (_) {}
+      }
+
+      function renderSuggestions() {
+        if (!suggestList) return;
+        const parsed = parseQuery(searchInput?.value || '');
+        if (!parsed.raw && !parsed.maxPrice) {
+          if (suggestMeta) suggestMeta.textContent = 'Type to search catalog';
+          suggestList.innerHTML = `<div class="px-4 py-5 text-neutral-400">Start typing a product name, category, or SKU.</div>`;
+          return;
+        }
+
+        const matches = catalogIndex
+          .map((item) => ({ item, score: scoreItem(item, parsed) }))
+          .filter((x) => x.score >= 0)
+          .sort((a, b) => b.score - a.score || a.item.order - b.item.order)
+          .slice(0, 6);
+
+        if (suggestMeta) {
+          suggestMeta.textContent = matches.length ? `${matches.length} DB suggestions` : 'No DB matches';
+        }
+
+        if (!matches.length) {
+          suggestList.innerHTML = `<div class="px-4 py-5 text-neutral-500">No matching products found.</div>`;
+        } else {
+          suggestList.innerHTML = matches.map(({ item }) => `
+            <a href="/product/${encodeURIComponent(item.slug)}" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-50 transition">
+              <img src="${item.image}" alt="${item.title.replace(/"/g, '&quot;')}" class="w-10 h-10 rounded object-cover bg-neutral-100 shrink-0">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-medium text-[#0d0d0d] truncate">${item.title}</p>
+                <p class="text-[10px] text-neutral-500 truncate">${item.category || 'Gear'}</p>
+              </div>
+              <span class="text-xs font-mono font-semibold text-[#0d0d0d] shrink-0">৳${item.price}</span>
+            </a>
+          `).join('');
+        }
+      }
+
+      searchInput?.addEventListener('input', () => {
+        searchClear?.classList.toggle('hidden', !searchInput.value.trim());
+        syncApiCatalog().then(() => {
+          renderSuggestions();
+          render();
+        });
+      });
+
+      searchClear?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        searchClear.classList.add('hidden');
+        renderSuggestions();
+        render();
+      });
+
+      document.addEventListener('click', () => closeDropdowns());
+
+      filterToggle?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = filterDropdown?.classList.contains('hidden');
+        closeDropdowns();
+        if (willOpen && filterDropdown) {
+          filterDropdown.classList.remove('hidden');
+          filterDropdown.classList.add('menu-drop-open');
+          filterToggle.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      categoryToggle?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = categoryDropdown?.classList.contains('hidden');
+        closeDropdowns();
+        if (willOpen && categoryDropdown) {
+          categoryDropdown.classList.remove('hidden');
+          categoryDropdown.classList.add('menu-drop-open');
+          categoryToggle.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      let latestCartSeq = 0;
+
+      function applyCartCountUI(count, pulse = false) {
+        if (typeof count !== 'number' || Number.isNaN(count)) return;
+        const safeCount = Math.max(0, count);
+        [cartBadge, dockCartBadge].forEach((badge) => {
+          if (!badge) return;
+          badge.textContent = String(safeCount);
+          badge.classList.toggle('hidden', safeCount <= 0);
+        });
+        if (pulse && topCartLink) {
+          topCartLink.classList.remove('is-black-pulse');
+          void topCartLink.offsetWidth;
+          topCartLink.classList.add('is-black-pulse');
+          clearTimeout(topCartLink._t);
+          topCartLink._t = setTimeout(() => topCartLink.classList.remove('is-black-pulse'), 600);
+        }
+        if (pulse && cartIcon) {
+          cartIcon.classList.remove('cart-hop');
+          void cartIcon.offsetWidth;
+          cartIcon.classList.add('cart-hop');
+        }
+      }
+
+      async function syncCartCountFromServer() {
+        const seq = ++latestCartSeq;
+        try {
+          const res = await fetch('/api/cart-count', {
+            cache: 'no-store',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          if (!res.ok || seq !== latestCartSeq) return;
+          const data = await res.json();
+          if (typeof data.cart_count === 'number') {
+            applyCartCountUI(data.cart_count, false);
+          }
+        } catch (_) {}
+      }
+
+      window.addEventListener('pageshow', () => {
+        syncCartCountFromServer();
+      });
+
+      function expandButtonBlack(btn, e) {
+        const rect = btn.getBoundingClientRect();
+        const rx = e?.clientX ? ((e.clientX - rect.left) / rect.width) * 100 : 50;
+        const ry = e?.clientY ? ((e.clientY - rect.top) / rect.height) * 100 : 50;
+        btn.style.setProperty('--rx', `${Math.max(0, Math.min(100, rx))}%`);
+        btn.style.setProperty('--ry', `${Math.max(0, Math.min(100, ry))}%`);
+        btn.classList.remove('is-expanding');
+        void btn.offsetWidth;
+        btn.classList.add('is-expanding');
+        clearTimeout(btn._expTimer);
+        btn._expTimer = setTimeout(() => {
+          btn.classList.remove('is-expanding');
+        }, 620);
+      }
+
+      grid?.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-add-id]');
+        if (!btn || btn.dataset.busy === '1') return;
+
+        const productId = btn.dataset.addId;
+        const slug = btn.dataset.addSlug;
+        if (!productId) return;
+
+        btn.dataset.busy = '1';
+        expandButtonBlack(btn, e);
+
+        const seq = ++latestCartSeq;
+        const prevCount = Number(cartBadge?.textContent || 0);
+        applyCartCountUI(prevCount + 1, true);
+
+        try {
+          const body = new URLSearchParams({ product_id: productId, qty: '1' });
+          const res = await fetch('/cart/add', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRF-Token': csrf,
+            },
+            body,
+          });
+          if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            if (seq === latestCartSeq && typeof data.cart_count === 'number') {
+              applyCartCountUI(data.cart_count, true);
+            }
+            return;
+          }
+          if (slug) window.location.href = `/product/${slug}`;
+        } catch (_) {
+          if (slug) window.location.href = `/product/${slug}`;
+        } finally {
+          btn.dataset.busy = '0';
+        }
+      });
+
+      function syncCategoryUI() {
+        const opts = Array.from(document.querySelectorAll('.cat-opt'));
+        const hasOption = opts.some((opt) => (opt.dataset.catOpt || '') === activeCat);
+        if (!hasOption) activeCat = 'all';
+
+        let activeText = 'All Categories';
+        opts.forEach((opt) => {
+          const val = opt.dataset.catOpt || 'all';
+          const isSelected = val === activeCat;
+          if (isSelected) activeText = opt.querySelector('span')?.textContent?.trim() || 'All Categories';
+          opt.classList.toggle('bg-neutral-100', isSelected);
+          opt.querySelector('.cat-check')?.classList.toggle('hidden', !isSelected);
+        });
+        if (categoryLabel) categoryLabel.textContent = activeText;
+
+        document.querySelectorAll('.cat-btn').forEach((btn) => {
+          const isActive = activeCat !== 'all' && (btn.dataset.cat || '') === activeCat;
+          const ring = btn.querySelector('span:first-child');
+          ring?.classList.toggle('ring-2', isActive);
+          ring?.classList.toggle('ring-white', isActive);
+        });
+        document.querySelectorAll('.drawer-cat-btn').forEach((btn) => {
+          const cat = btn.dataset.drawerCat || 'all';
+          btn.classList.toggle('bg-neutral-900', cat === activeCat);
+          btn.classList.toggle('text-white', cat === activeCat);
+        });
+      }
+
+      function render() {
+        if (!grid) return;
+        const parsed = parseQuery(searchInput?.value || '');
+        searchClear?.classList.toggle('hidden', !(searchInput?.value || '').trim());
+        syncCategoryUI();
+
+        const matched = sourceTiles
+          .map((el) => {
+            const item = {
+              id: el.dataset.id || '',
+              slug: el.dataset.slug || '',
+              stock: Number(el.dataset.stock || 1),
+              titleLower: el.dataset.title || '',
+              categoryLower: el.dataset.category || '',
+              skuLower: el.dataset.sku || '',
+              materialLower: el.dataset.material || '',
+              descLower: el.dataset.desc || '',
+              price: Number(el.dataset.price || 0),
+              trending: el.dataset.trending === '1',
+              order: Number(el.dataset.order || 0),
+              el,
+            };
+            const okCat = activeCat === 'all' || item.categoryLower === activeCat;
+            const score = scoreItem(item, parsed);
+            return { el, item, ok: item.stock > 0 && okCat && score >= 0, score };
+          })
+          .filter((x) => x.ok);
+
+        if (activeSort === 'price-asc' || activeSort === 'price-desc') {
+          matched.sort((a, b) => activeSort === 'price-asc' ? a.item.price - b.item.price : b.item.price - a.item.price);
+        } else if (activeSort === 'trending') {
+          matched.sort((a, b) => b.item.trending - a.item.trending || a.item.order - b.item.order);
+        } else if (parsed.tokens.length) {
+          matched.sort((a, b) => b.score - a.score || a.item.order - b.item.order);
+        } else {
+          matched.sort((a, b) => a.item.order - b.item.order);
+        }
+
+        if (counter) counter.textContent = `${matched.length} products`;
+
+        grid.innerHTML = '';
+        const list = matched.map((x) => x.el);
+        let cursor = 0;
+        while (cursor < list.length) {
+          const row1 = list.slice(cursor, cursor + 2);
+          cursor += row1.length;
+          if (row1.length) {
+            const div1 = document.createElement('div');
+            div1.className = 'pair-row';
+            row1.forEach((el) => div1.appendChild(el.cloneNode(true)));
+            grid.appendChild(div1);
+          }
+
+          const row2 = list.slice(cursor, cursor + 2);
+          cursor += row2.length;
+          if (row2.length) {
+            const div2 = document.createElement('div');
+            div2.className = 'pair-row';
+            row2.forEach((el) => div2.appendChild(el.cloneNode(true)));
+            grid.appendChild(div2);
+          }
+
+          const railSlice = list.slice(cursor, cursor + 6);
+          cursor += railSlice.length;
+          if (railSlice.length) {
+            const rail = document.createElement('div');
+            rail.className = 'rail-row no-scrollbar';
+            railSlice.forEach((el) => rail.appendChild(el.cloneNode(true)));
+            grid.appendChild(rail);
+          }
+        }
+      }
+
+      function applyCategoryAndJump(catValue) {
+        const nextCat = (catValue || 'all').toLowerCase();
+        activeCat = nextCat === activeCat && nextCat !== 'all' ? 'all' : nextCat;
+        render();
+        catalogSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      document.querySelectorAll('.cat-opt').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          activeCat = (opt.dataset.catOpt || 'all').toLowerCase();
+          closeDropdowns();
+          render();
+          catalogSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      document.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyCategoryAndJump(btn.dataset.cat || 'all');
+        });
+      });
+
+      document.querySelectorAll('.drawer-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCat = (btn.dataset.drawerCat || 'all').toLowerCase();
+          render();
+          closeLeftWave();
+          catalogSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      document.querySelectorAll('.sort-opt').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          activeSort = opt.dataset.sort || 'default';
+          sessionStorage.setItem('store_sort', activeSort);
+          if (filterLabel) filterLabel.textContent = sortLabels[activeSort] || 'Filter';
+          closeDropdowns();
+          render();
+        });
+      });
+
+      if (urlQ) {
+        searchClear?.classList.remove('hidden');
+      }
+      render();
+      syncCartCountFromServer();
+    })();
+  </script>
+</body>
+</html>
