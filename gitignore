@@ -1,0 +1,38 @@
+# Local Database & Sensitive Data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Environment Variables & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Uploaded Media (keep folder structure, ignore user uploads)
+static/uploads/*
+!static/uploads/.gitkeep
+!static/uploads/categories/.gitkeep
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Virtual Environments
+venv/
+env/
+.venv/
+ENV/
+
+# Termux / Mobile / IDE / OS Junk
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
